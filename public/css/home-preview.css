@@ -1,0 +1,298 @@
+/* Preview exclusivo da página inicial ('/') — Paleta corporativa azul #003b8b, navy #07244d e tons gelo */
+
+body[data-page="home"] {
+  background-color: #f6f8fc;
+  color: #0c1b33;
+}
+
+/* 1. Hero em azul corporativo #003b8b */
+body[data-page="home"] .hero-stage {
+  background-color: #003b8b;
+}
+
+body[data-page="home"] .hero-bg {
+  filter: saturate(0.25) contrast(1.08) brightness(0.46);
+  opacity: 0.55;
+}
+
+body[data-page="home"] .hero-vignette {
+  background:
+    radial-gradient(ellipse 72% 68% at 50% 46%, rgba(0, 59, 139, 0.52) 0%, rgba(0, 42, 102, 0.86) 68%, #002863 100%),
+    linear-gradient(180deg, rgba(0, 59, 139, 0.72) 0%, rgba(0, 48, 114, 0.4) 45%, rgba(0, 35, 87, 0.94) 100%);
+}
+
+body[data-page="home"] .hero-kicker {
+  color: #dbeafe;
+}
+
+body[data-page="home"] .hero-title {
+  color: #ffffff;
+}
+
+body[data-page="home"] .hero-news-label {
+  color: #bfdbfe;
+}
+
+body[data-page="home"] .hero-news-text {
+  color: #ffffff;
+}
+
+body[data-page="home"] .hero-stamp-block strong {
+  color: #003b8b;
+}
+
+/* Base clara suave */
+body[data-page="home"] .section {
+  background-color: #f6f8fc;
+  color: #0c1b33;
+}
+
+body[data-page="home"] .section h2,
+body[data-page="home"] .section h3 {
+  color: #0c1b33;
+}
+
+body[data-page="home"] .section p {
+  color: #3b4b63;
+}
+
+body[data-page="home"] .kicker {
+  color: #003b8b;
+}
+
+body[data-page="home"] .lead {
+  color: #475569;
+}
+
+body[data-page="home"] .btn-outline-light {
+  color: #003b8b;
+  border-color: rgba(0, 59, 139, 0.35);
+}
+
+body[data-page="home"] .btn-outline-light:hover {
+  background-color: #003b8b;
+  border-color: #003b8b;
+  color: #ffffff;
+}
+
+/* 2. Proof Strip — faixa azul-gelo #e9f0fa */
+body[data-page="home"] .proof-strip-band {
+  background-color: #e9f0fa;
+}
+
+body[data-page="home"] .section:has(.proof-strip) {
+  background-color: #e9f0fa;
+  border-bottom: 1px solid rgba(0, 59, 139, 0.14);
+}
+
+body[data-page="home"] .proof-strip {
+  border-top: 0;
+  border-bottom: 0;
+}
+
+body[data-page="home"] .proof-stat {
+  border-color: rgba(0, 59, 139, 0.14);
+}
+
+body[data-page="home"] .proof-value {
+  color: #003b8b;
+}
+
+body[data-page="home"] .proof-label {
+  color: #334e75;
+}
+
+/* 3. Serviços — fundo azul claro suave #f2f6fc e cartões brancos com contraste nítido */
+body[data-page="home"] #servicos {
+  background-color: #f2f6fc;
+}
+
+body[data-page="home"] .bento-grid {
+  background: rgba(0, 59, 139, 0.14);
+  border-color: rgba(0, 59, 139, 0.14);
+}
+
+body[data-page="home"] .bento-card {
+  background: #ffffff;
+}
+
+body[data-page="home"] .bento-card:hover {
+  background: #eef4fc;
+}
+
+body[data-page="home"] .bento-card .media-frame {
+  background: #dbe6f5;
+}
+
+body[data-page="home"] .bento-card .media-frame img {
+  filter: none;
+}
+
+body[data-page="home"] .bento-body h3 {
+  color: #0c1b33;
+}
+
+body[data-page="home"] .bento-body p {
+  color: #475569;
+}
+
+body[data-page="home"] .meta-line {
+  color: #5b6e8a;
+}
+
+body[data-page="home"] .bento-foot {
+  color: #003b8b;
+}
+
+/* 4. Casos de Sucesso (#projetos) — faixa azul navy profundo #07244d (contraste elegante, sem preto) */
+body[data-page="home"] #projetos {
+  background-color: #07244d;
+  color: #ffffff;
+}
+
+body[data-page="home"] #projetos .kicker {
+  color: #93c5fd;
+}
+
+body[data-page="home"] #projetos h2 {
+  color: #ffffff;
+}
+
+body[data-page="home"] #projetos .lead {
+  color: #cbd5e1;
+}
+
+body[data-page="home"] #projetos .btn-outline-dark {
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+body[data-page="home"] #projetos .btn-outline-dark:hover {
+  background-color: #ffffff;
+  border-color: #ffffff;
+  color: #07244d;
+}
+
+body[data-page="home"] #projetos .grid-3 {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+body[data-page="home"] #projetos .case-card {
+  background: #0c2f61;
+}
+
+body[data-page="home"] #projetos .case-card:hover {
+  background: #113a75;
+}
+
+body[data-page="home"] #projetos .case-card .meta-line {
+  color: #93c5fd;
+}
+
+body[data-page="home"] #projetos .case-metric {
+  color: #ff7a52;
+}
+
+body[data-page="home"] #projetos .case-card h3 {
+  color: #ffffff;
+}
+
+body[data-page="home"] #projetos .case-card p {
+  color: #dbeafe;
+}
+
+body[data-page="home"] #projetos .case-card-footer {
+  border-top-color: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+}
+
+body[data-page="home"] #projetos .case-card-footer span:first-child {
+  color: #bfdbfe !important;
+}
+
+/* 5. Processo — faixa suave #f6f8fc */
+body[data-page="home"] .process-list {
+  border-top-color: rgba(0, 59, 139, 0.16);
+}
+
+body[data-page="home"] .process-step h3 {
+  color: #003b8b;
+}
+
+body[data-page="home"] .process-step p {
+  color: #475569;
+}
+
+/* 6. Depoimentos — faixa azul-aço claro #e6eef9 com cartões brancos */
+body[data-page="home"] .section-dark {
+  background-color: #e6eef9;
+  color: #0c1b33;
+  border-top: 1px solid rgba(0, 59, 139, 0.12);
+}
+
+body[data-page="home"] .section-dark h2,
+body[data-page="home"] .section-dark h3 {
+  color: #0c1b33;
+}
+
+body[data-page="home"] .section-dark p {
+  color: #3b4b63;
+}
+
+body[data-page="home"] .grid-dark-hairline {
+  background: rgba(0, 59, 139, 0.14);
+  border-color: rgba(0, 59, 139, 0.14);
+}
+
+body[data-page="home"] .testimonial-card {
+  background: #ffffff;
+}
+
+body[data-page="home"] .testimonial-quote {
+  color: #0c1b33;
+}
+
+body[data-page="home"] .testimonial-author {
+  border-top-color: rgba(0, 59, 139, 0.12);
+}
+
+body[data-page="home"] .testimonial-name {
+  color: #003b8b;
+}
+
+body[data-page="home"] .testimonial-role {
+  color: #5b6e8a;
+}
+
+/* 7. CTA Banner final — azul corporativo #003b8b */
+body[data-page="home"] .section:has(.cta-banner) {
+  background-color: #e6eef9;
+  padding-bottom: 4.5rem;
+}
+
+body[data-page="home"] .cta-banner {
+  background: #003b8b;
+  border-color: rgba(0, 59, 139, 0.2);
+}
+
+body[data-page="home"] .cta-banner-bg {
+  filter: saturate(0.35) brightness(0.5);
+  opacity: 0.45;
+}
+
+body[data-page="home"] .cta-banner-scrim {
+  background: linear-gradient(90deg, rgba(0, 42, 102, 0.94) 0%, rgba(0, 59, 139, 0.78) 58%, rgba(0, 59, 139, 0.4) 100%);
+}
+
+body[data-page="home"] .cta-banner-content .kicker {
+  color: #bfdbfe;
+}
+
+body[data-page="home"] .cta-banner-content h2 {
+  color: #ffffff;
+}
+
+body[data-page="home"] .cta-banner-content p {
+  color: #e2e8f0;
+}

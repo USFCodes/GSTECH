@@ -1,0 +1,296 @@
+/* Tema azul corporativo (#003b8b / #07244d / tons gelo) para Serviços, Projetos, Planos, Sobre e Galerias */
+
+body[data-page="servicos"],
+body[data-page="projetos"],
+body[data-page="planos"],
+body[data-page="sobre"],
+body[data-page="galerias"] {
+  background-color: #f2f6fc;
+  color: #0c1b33;
+}
+
+/* Cabeçalho azul (#003b8b) substituindo o fundo preto */
+body[data-page="servicos"] .page-hero,
+body[data-page="projetos"] .page-hero,
+body[data-page="planos"] .page-hero,
+body[data-page="sobre"] .page-hero,
+body[data-page="galerias"] .page-hero {
+  background-color: #003b8b;
+  color: #ffffff;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+body[data-page="servicos"] .page-hero .kicker,
+body[data-page="projetos"] .page-hero .kicker,
+body[data-page="planos"] .page-hero .kicker,
+body[data-page="sobre"] .page-hero .kicker,
+body[data-page="galerias"] .page-hero .kicker {
+  color: #bfdbfe;
+}
+
+body[data-page="servicos"] .page-hero .lead,
+body[data-page="projetos"] .page-hero .lead,
+body[data-page="planos"] .page-hero .lead,
+body[data-page="sobre"] .page-hero .lead,
+body[data-page="galerias"] .page-hero .lead {
+  color: #e2e8f0;
+}
+
+/* Secções claras em azul-gelo suave */
+body[data-page="servicos"] .section-light-subtle,
+body[data-page="planos"] .section-light-subtle,
+body[data-page="sobre"] .section-light-subtle {
+  background-color: #e9f0fa;
+  border-top-color: rgba(0, 59, 139, 0.12);
+}
+
+body[data-page="projetos"] .section-light,
+body[data-page="planos"] .section-light,
+body[data-page="galerias"] .section-light {
+  background-color: #f2f6fc;
+}
+
+body[data-page="servicos"] .section-light-subtle .kicker,
+body[data-page="projetos"] .kicker,
+body[data-page="planos"] .kicker,
+body[data-page="sobre"] .section-light .kicker,
+body[data-page="sobre"] .section-light-subtle .kicker,
+body[data-page="galerias"] .kicker {
+  color: #003b8b;
+}
+
+/* Filtros e botões secundários em azul #003b8b */
+body[data-page="servicos"] .filter-tab,
+body[data-page="projetos"] .filter-tab,
+body[data-page="planos"] .filter-tab,
+body[data-page="galerias"] .filter-tab {
+  border-color: rgba(0, 59, 139, 0.28);
+  color: #1e3a5f;
+}
+
+body[data-page="servicos"] .filter-tab:hover,
+body[data-page="projetos"] .filter-tab:hover,
+body[data-page="planos"] .filter-tab:hover,
+body[data-page="galerias"] .filter-tab:hover {
+  border-color: #003b8b;
+  color: #003b8b;
+}
+
+body[data-page="servicos"] .filter-tab.is-active,
+body[data-page="projetos"] .filter-tab.is-active,
+body[data-page="planos"] .filter-tab.is-active,
+body[data-page="galerias"] .filter-tab.is-active {
+  background: #003b8b;
+  border-color: #003b8b;
+  color: #ffffff;
+}
+
+body[data-page="projetos"] .btn-dark {
+  background-color: #003b8b;
+  color: #ffffff;
+}
+
+body[data-page="projetos"] .btn-dark:hover {
+  background-color: #002d6b;
+}
+
+/* SERVIÇOS — catálogo claro com cartões brancos nítidos */
+body[data-page="servicos"] .section:not(.section-light-subtle) {
+  background-color: #f2f6fc;
+  color: #0c1b33;
+}
+
+body[data-page="servicos"] .bento-grid {
+  background: rgba(0, 59, 139, 0.14);
+  border-color: rgba(0, 59, 139, 0.14);
+}
+
+body[data-page="servicos"] .bento-card {
+  background: #ffffff;
+}
+
+body[data-page="servicos"] .bento-card:hover {
+  background: #eef4fc;
+}
+
+body[data-page="servicos"] .bento-card .media-frame {
+  background: #dbe6f5;
+}
+
+body[data-page="servicos"] .bento-card .media-frame img {
+  filter: none;
+}
+
+body[data-page="servicos"] .bento-body h3 {
+  color: #0c1b33;
+}
+
+body[data-page="servicos"] .bento-body p {
+  color: #475569;
+}
+
+body[data-page="servicos"] .meta-line {
+  color: #5b6e8a;
+}
+
+body[data-page="servicos"] .bento-foot {
+  color: #003b8b;
+}
+
+body[data-page="servicos"] .process-list {
+  border-top-color: rgba(0, 59, 139, 0.16);
+}
+
+body[data-page="servicos"] .process-step h3 {
+  color: #003b8b;
+}
+
+/* PROJETOS — divisórias suaves em azul */
+body[data-page="projetos"] .grid-3 {
+  background: rgba(0, 59, 139, 0.14);
+  border-color: rgba(0, 59, 139, 0.14);
+}
+
+body[data-page="projetos"] .case-card:hover {
+  background: #eef4fc;
+}
+
+body[data-page="projetos"] .case-card-footer {
+  border-top-color: rgba(0, 59, 139, 0.12);
+  color: #003b8b;
+}
+
+/* PLANOS — cartão destaque em azul corporativo #07244d (sem preto) */
+body[data-page="planos"] .pricing-grid {
+  background: rgba(0, 59, 139, 0.14);
+  border-color: rgba(0, 59, 139, 0.14);
+}
+
+body[data-page="planos"] .pricing-card.is-featured {
+  background: #07244d;
+  color: #ffffff;
+}
+
+body[data-page="planos"] .pricing-card.is-featured p,
+body[data-page="planos"] .pricing-card.is-featured .pricing-period,
+body[data-page="planos"] .pricing-card.is-featured .pricing-features li {
+  color: #dbeafe;
+}
+
+body[data-page="planos"] .pricing-card.is-featured .pricing-divider {
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+body[data-page="planos"] .accordion {
+  border-top-color: rgba(0, 59, 139, 0.16);
+}
+
+body[data-page="planos"] .accordion-item {
+  border-bottom-color: rgba(0, 59, 139, 0.16);
+}
+
+/* SOBRE — foto em cor natural, números azuis e secção de equipa em azul-marinho #07244d */
+body[data-page="sobre"] .about-media img {
+  filter: none;
+}
+
+body[data-page="sobre"] .proof-strip {
+  border-color: rgba(0, 59, 139, 0.14);
+}
+
+body[data-page="sobre"] .proof-stat {
+  border-color: rgba(0, 59, 139, 0.14);
+}
+
+body[data-page="sobre"] .proof-value {
+  color: #003b8b;
+}
+
+body[data-page="sobre"] .value-item {
+  border-top-color: rgba(0, 59, 139, 0.25);
+}
+
+body[data-page="sobre"] .section:not(.section-light):not(.section-light-subtle) {
+  background-color: #07244d;
+  color: #ffffff;
+}
+
+body[data-page="sobre"] .section:not(.section-light):not(.section-light-subtle) .kicker {
+  color: #93c5fd;
+}
+
+body[data-page="sobre"] .section:not(.section-light):not(.section-light-subtle) h2 {
+  color: #ffffff;
+}
+
+body[data-page="sobre"] .section:not(.section-light):not(.section-light-subtle) .lead {
+  color: #cbd5e1;
+}
+
+body[data-page="sobre"] .grid-dark-hairline {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+body[data-page="sobre"] .team-card {
+  background: #0c2f61;
+}
+
+body[data-page="sobre"] .team-monogram {
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+}
+
+body[data-page="sobre"] .team-card p {
+  color: #dbeafe;
+}
+
+/* GALERIAS — divisórias azuis sutis */
+body[data-page="galerias"] .grid-3 {
+  background: rgba(0, 59, 139, 0.14);
+  border-color: rgba(0, 59, 139, 0.14);
+}
+
+body[data-page="galerias"] .gallery-card:hover {
+  background: #eef4fc;
+}
+
+body[data-page="galerias"] .gallery-body .meta-line {
+  color: #003b8b;
+}
+
+/* Modais nessas páginas em azul-marinho profundo #07244d (sem preto) */
+body[data-page="servicos"] .modal-dialog,
+body[data-page="projetos"] .modal-dialog,
+body[data-page="planos"] .modal-dialog,
+body[data-page="sobre"] .modal-dialog,
+body[data-page="galerias"] .modal-dialog,
+body[data-page="servicos"] .modal-header,
+body[data-page="projetos"] .modal-header,
+body[data-page="planos"] .modal-header,
+body[data-page="sobre"] .modal-header,
+body[data-page="galerias"] .modal-header {
+  background: #07244d;
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+body[data-page="servicos"] .modal-body p,
+body[data-page="projetos"] .modal-body p,
+body[data-page="planos"] .modal-body p,
+body[data-page="sobre"] .modal-body p,
+body[data-page="galerias"] .modal-body p,
+body[data-page="servicos"] .modal-list li,
+body[data-page="projetos"] .modal-list li,
+body[data-page="planos"] .modal-list li,
+body[data-page="sobre"] .modal-list li,
+body[data-page="galerias"] .modal-list li {
+  color: #dbeafe;
+}
+
+body[data-page="servicos"] .modal-footer,
+body[data-page="projetos"] .modal-footer,
+body[data-page="planos"] .modal-footer,
+body[data-page="sobre"] .modal-footer,
+body[data-page="galerias"] .modal-footer {
+  border-top-color: rgba(255, 255, 255, 0.16);
+}

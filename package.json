@@ -1,0 +1,16 @@
+{
+  "name": "gstech-platform",
+  "version": "2.0.0",
+  "private": true,
+  "description": "GSTech — Soluções Tecnológicas, Software e Consultoria Empresarial",
+  "main": "server.js",
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js",
+    "build": "node --check server.js && node --check src/store.js",
+    "lint": "node --check server.js && node --check src/store.js"
+  },
+  "dependencies": {
+    "express": "^5.1.0"
+  }
+}

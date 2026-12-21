@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="pt">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Serviços — GSTech</title>
+  <meta name="description" content="Desenvolvimento de software, infraestrutura de redes, equipamentos, marketing digital e consultoria empresarial GSTech." />
+  <link rel="icon" type="image/svg+xml" href="/images/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Manrope:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/tokens.css" />
+  <link rel="stylesheet" href="/css/base.css" />
+  <link rel="stylesheet" href="/css/components.css" />
+  <link rel="stylesheet" href="/css/pages.css" />
+  <link rel="stylesheet" href="/css/inner-blue.css" />
+</head>
+<body data-page="servicos">
+  <div id="site-header"></div>
+
+  <main id="main-content">
+    <section class="page-hero">
+      <div class="container">
+        <div class="page-hero-inner">
+          <p class="kicker">Serviços</p>
+          <h1>Engenharia e consultoria adaptadas à sua operação<span class="accent-dot">.</span></h1>
+          <p class="lead">
+            Explore as nossas frentes de trabalho e clique em qualquer serviço para consultar entregáveis e pedir uma proposta sob medida.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="toolbar-row">
+          <div class="filter-bar" id="services-filter" role="group" aria-label="Filtrar serviços por área"></div>
+          <a class="btn btn-accent btn-sm" href="/contato">Solicitar Diagnóstico</a>
+        </div>
+        <div class="bento-grid" id="services-catalog"></div>
+      </div>
+    </section>
+
+    <section class="section section-light-subtle">
+      <div class="container">
+        <div class="section-header-copy" style="margin-bottom:2rem;">
+          <p class="kicker">Metodologia</p>
+          <h2>Como entregamos cada projeto<span class="accent-dot">.</span></h2>
+        </div>
+        <div class="process-list" id="process-list"></div>
+      </div>
+    </section>
+  </main>
+
+  <div id="site-footer"></div>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

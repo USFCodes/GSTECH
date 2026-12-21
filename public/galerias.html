@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="pt">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Galerias — GSTech</title>
+  <meta name="description" content="Galeria de fotos e registos dos projetos, equipa e momentos da GSTech organizados por ano." />
+  <link rel="icon" type="image/svg+xml" href="/images/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Manrope:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/tokens.css" />
+  <link rel="stylesheet" href="/css/base.css" />
+  <link rel="stylesheet" href="/css/components.css" />
+  <link rel="stylesheet" href="/css/pages.css" />
+  <link rel="stylesheet" href="/css/inner-blue.css" />
+</head>
+<body data-page="galerias">
+  <div id="site-header"></div>
+
+  <main id="main-content">
+    <section class="page-hero">
+      <div class="container">
+        <div class="page-hero-inner">
+          <p class="kicker">Galerias</p>
+          <h1>Registos fotográficos por ano<span class="accent-dot">.</span></h1>
+          <p class="lead">
+            Acompanhe as fotos publicadas da nossa equipa, instalações e projetos filtrando por ano.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-light">
+      <div class="container">
+        <div class="toolbar-row">
+          <div class="filter-bar" id="gallery-filter" role="group" aria-label="Filtrar fotos por ano"></div>
+        </div>
+        <div class="grid-3" id="gallery-grid"></div>
+      </div>
+    </section>
+  </main>
+
+  <div id="site-footer"></div>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

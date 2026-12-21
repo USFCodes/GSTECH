@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="pt">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Artigos e Guias — GSTech</title>
+  <meta name="description" content="Guias práticos sobre desenvolvimento web, infraestrutura, backups, segurança e gestão digital publicados pela GSTech." />
+  <link rel="icon" type="image/svg+xml" href="/images/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Manrope:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/tokens.css" />
+  <link rel="stylesheet" href="/css/base.css" />
+  <link rel="stylesheet" href="/css/components.css" />
+  <link rel="stylesheet" href="/css/pages.css" />
+</head>
+<body data-page="blog">
+  <div id="site-header"></div>
+
+  <main id="main-content">
+    <section class="page-hero">
+      <div class="container">
+        <div class="page-hero-inner">
+          <p class="kicker">Artigos</p>
+          <h1>Notas práticas de engenharia e gestão digital<span class="accent-dot">.</span></h1>
+          <p class="lead">
+            Textos curtos e objetivos para gestores e equipas que querem tomar melhores decisões de tecnologia.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-light">
+      <div class="container">
+        <div class="toolbar-row">
+          <div class="filter-bar" id="articles-filter" role="group" aria-label="Filtrar artigos por tema"></div>
+        </div>
+        <div class="grid-2" id="articles-grid"></div>
+      </div>
+    </section>
+  </main>
+
+  <div id="site-footer"></div>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

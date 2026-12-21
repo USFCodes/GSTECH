@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="pt">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Perguntas Frequentes — GSTech</title>
+  <meta name="description" content="Respostas rápidas sobre prazos, orçamentos, suporte, segurança e planos da GSTech." />
+  <link rel="icon" type="image/svg+xml" href="/images/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Manrope:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/tokens.css" />
+  <link rel="stylesheet" href="/css/base.css" />
+  <link rel="stylesheet" href="/css/components.css" />
+  <link rel="stylesheet" href="/css/pages.css" />
+</head>
+<body data-page="faq">
+  <div id="site-header"></div>
+
+  <main id="main-content">
+    <section class="page-hero">
+      <div class="container">
+        <div class="page-hero-inner">
+          <p class="kicker">Ajuda</p>
+          <h1>Perguntas frequentes<span class="accent-dot">.</span></h1>
+          <p class="lead">
+            Pesquise por tema para encontrar respostas diretas sobre projetos, prazos, propriedade de código e suporte técnico.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-light">
+      <div class="container" style="max-width:860px;">
+        <div class="toolbar-row" style="margin-bottom:1.75rem;">
+          <div class="search-box">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="9" cy="9" r="5.5" />
+              <path d="m13.5 13.5 3.5 3.5" />
+            </svg>
+            <label class="sr-only" for="faq-search">Pesquisar pergunta</label>
+            <input type="search" id="faq-search" placeholder="Pesquisar (ex.: orçamento, prazo, backup)..." />
+          </div>
+          <a class="btn btn-dark btn-sm" href="/contato">Fale Conosco</a>
+        </div>
+        <div id="faq-list"></div>
+      </div>
+    </section>
+  </main>
+
+  <div id="site-footer"></div>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
