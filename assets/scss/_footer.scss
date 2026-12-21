@@ -1,0 +1,259 @@
+/*--
+/*  24. Footer CSS
+/*----------------------------------------*/
+
+// Footer Section
+.footer-section {
+    background: #1A1A1A;
+    background-repeat: no-repeat;
+    background-position: center center;
+    @media #{$tablet-device} {
+        background-size: contain;
+    }
+}
+
+.footer-section-02 {
+    background-size: cover;
+}
+
+// Footer Logo
+.footer-logo {
+    max-width: 170px;
+}
+
+// Footer Copyright
+.footer-copyright-area {
+
+}
+
+// Footer Copyright Wrapper
+.footer-copyright-wrap {
+    background: #212121;
+    padding-top: 15px;
+    padding-bottom: 30px;
+    padding-left: 30px;
+    padding-right: 30px;
+    border-top-left-radius: 10px;
+    border-top-right-radius: 10px;
+    @media #{$small-mobile} {
+        padding-left: 15px;
+        padding-right: 15px;
+    }
+}
+
+// Footer Copyright Text
+.copyright-text {
+    margin-top: 10px;
+    @media #{$tablet-device} {
+        text-align: center;
+    }
+
+    & p {
+        font-size: 18px;
+        line-height: 30px;
+        color: rgba($white, 0.6);  
+        @media #{$small-mobile} {
+            font-size: 16px;
+        }  
+    }
+}
+
+.footer-copyright-links {
+    text-align: right;
+    margin-top: 10px;
+    @media #{$tablet-device} {
+        text-align: center;
+    }
+
+    & a {
+       font-size: 18px;
+       line-height: 30px;
+       color: rgba($white, 0.6);    
+       margin-right: 15px; 
+       @media #{$small-mobile} {
+         font-size: 16px;
+         line-height: 28px;
+       }
+       
+       &:last-child {
+            margin-right: 0;
+        }
+
+        &:hover {
+            color: $primary;
+        }
+    }
+}
+
+// Home Style Three
+
+.footer-section-03 {
+    background: #171717;
+
+    & .footer-top-wrap {
+        padding-bottom: 55px;
+
+        & .subscribe-form {
+            padding-left: 65px;
+            @media #{$tablet-device} {
+                padding-left: 30px;
+            }
+            @media #{$large-mobile} {
+                padding-left: 0;
+                margin-top: 40px;
+            }
+
+            & form {
+                position: relative;
+    
+                & input:not([type="submit"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]) {
+                    height: 60px;
+                    line-height: 60px;
+                    border: 0;
+                    color: $white;
+                    font-size: 15px;
+                    background: rgba($white, 0.1);
+                    border-radius: 10px;
+    
+                    @include placeholder{
+                        font-size: 15px;
+                        color: $white;
+                        font-weight: 400;
+                    }
+                    @media #{$large-mobile} {
+                        height: 50px;
+                        line-height: 50px;
+                    }
+                    @media #{$small-mobile} {
+                        padding-right: 20px;
+                        @include placeholder{
+                            font-size: 16px;
+                        }
+                    }
+                }
+                & button {
+                    height: 50px;
+                    position: absolute;
+                    right: 5px;
+                    top: 5px;
+                    border: 0;
+                    background: $primary;
+                    color: $white;
+                    padding: 0 40px;
+                    font-size: 15px;
+                    font-weight: 700;
+                    border-radius: 10px;
+                    @media #{$large-mobile} {
+                        height: 40px;
+                        line-height: 40px;
+                    }
+                    @media #{$small-mobile} {
+                        position: relative;
+                        right: 0;
+                        width: 100%;
+                        height: 50px;
+                        line-height: 50px;
+                        display: block;
+                        margin-top: 15px;
+                    }
+                }
+            }
+        }
+    }
+
+    & .footer-copyright-area {
+        border-top: 1px solid rgba($white, 0.2);
+    }
+
+    & .footer-copyright-wrap {
+        background: transparent;
+        padding-top: 15px;
+        padding-bottom: 30px;
+        padding-left: 0;
+        padding-right: 0;
+        border-top-left-radius: 0;
+        border-top-right-radius: 0;
+    }
+
+    & .copyright-text {
+    
+        & p {
+            color: #ccc;    
+        }
+    }
+
+    & .footer-copyright-links {
+    
+        & a {
+           color: #ccc;    
+           
+           &:last-child {
+                margin-right: 0;
+            }
+    
+            &:hover {
+                color: $primary;
+            }
+        }
+    }
+}
+
+
+// Back Button
+.progress-wrap {
+    position: fixed;
+    right: 50px;
+    bottom: 50px;
+    height: 45px;
+    width: 45px;
+    cursor: pointer;
+    display: block;
+    border-radius: 50px;
+    box-shadow: inset 0 0 0 2px rgba(0, 93, 224,0.2);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateX(130%);
+    z-index: 99;
+    transition: all 200ms linear;
+
+    &::after {
+        position: absolute;
+        content: "\f108";
+        font-family: flaticon !important;
+        text-align: center;
+        line-height: 45px;
+        font-size: 18px;
+        color: $primary;
+        left: 0;
+        top: 0;
+        height: 46px;
+        width: 46px;
+        transform: rotate(90deg);
+        cursor: pointer;
+        display: block;
+        z-index: 1;
+    }
+
+    & svg {
+
+        & path {
+            fill: none;
+        }
+
+        &.progress-circle {
+
+            & path {
+                stroke: $primary;
+                stroke-width: 4;
+                box-sizing: border-box;
+            }
+        }
+    }
+
+    &.active-progress {
+        opacity: 1;
+        visibility: visible;
+        transform: translateX(0);
+    }
+}
+

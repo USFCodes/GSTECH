@@ -1,0 +1,343 @@
+/*--
+/*  09 - Project CSS
+/*----------------------------------------*/
+
+.consuldal-project-section {
+    overflow: hidden;
+}
+
+.project-content-wrap {
+    padding-top: 40px;
+    @media #{$tablet-device} {
+        padding-top: 20px;
+    }
+}
+
+.project-item {
+    position: relative;
+    margin-top: 30px;
+
+    & .project-img {
+        overflow: hidden;
+        border-radius: 20px;
+
+        & a {
+            display: block;
+
+            & img {
+                width: 100%;
+                transition: $transition-default;
+            }
+        }
+    }
+
+    & .project-content {
+        position: absolute;
+        bottom: 10px;
+        left: 50%;
+        padding: 20px 25px 20px;
+        background: #ffffff;
+        border-radius: 10px;
+        width: calc(100% - 20px);
+        transform: translateX(-50%);
+        opacity: 0;
+        visibility: hidden;
+        z-index: 2;
+        transition: $transition-default;
+
+        & .title {
+            font-size: 24px;
+            line-height: 36px;
+            color: #1a1a1a;
+        }
+
+        & .read-more {
+            font-size: 15px;
+            line-height: 22px;
+            font-weight: 600;
+            text-transform: uppercase;
+            color: #1A1A1A;
+            margin-top: 10px;
+            
+            & i {
+                margin-left: 3px;
+            }
+
+            &:hover {
+                color: $primary;
+            }
+        }
+    }
+
+    &:hover {
+
+        & .project-img {
+
+            & a {
+    
+                & img {
+                    transform: scale(1.05);
+                }
+            }
+        }
+
+        & .project-content {
+            opacity: 1;
+            visibility: visible;
+        }
+    }
+}
+
+.project-item  {
+    @media #{$small-mobile} {
+        & .project-content {
+            padding: 15px 25px 15px;
+    
+            & .title {
+                font-size: 20px;
+                line-height: 32px;
+            }
+    
+            & .read-more {
+                margin-top: 5px;
+            }
+        }
+    }
+}
+
+// Home Style Two
+
+.consuldal-project-section-02 {
+
+    & .section-title{
+        max-width: 650px;
+
+        & .sub-title {
+
+            &::before {
+                right: -30%;
+            }
+        }
+        
+    }
+
+    & .project-desc {
+        font-size: 18px;
+        line-height: 27px;
+        color: #898989;
+        padding-left: 50px;
+        @media #{$laptop-device} {
+            padding-left: 40px;
+        }
+        @media #{$desktop-device} {
+            padding-left: 0;
+        }
+        @media #{$tablet-device} {
+            margin-top: 20px;
+        }
+    }
+}
+
+.project-item-02 {
+    position: relative;
+    margin-top: 30px;
+
+    & .project-img {
+        overflow: hidden;
+        border-radius: 20px;
+
+        & a {
+            display: block;
+
+            & img {
+                width: 100%;
+                height: 580px;
+                transition: $transition-default;
+                @media #{$desktop-device} {
+                    height: 450px;
+                }
+                @media #{$large-mobile} {
+                    height: auto;
+                }
+            }
+        }
+    }
+
+    & .project-content {
+        position: absolute;
+        bottom: 10px;
+        left: 50%;
+        padding: 45px 30px 40px;
+        background: #ffffff;
+        border-radius: 20px;
+        width: calc(100% - 20px);
+        transform: translateX(-50%);
+        opacity: 0;
+        visibility: hidden;
+        z-index: 2;
+        transition: $transition-default;
+        @media #{$tablet-device} {
+            padding: 35px 30px 35px;
+        }
+
+        & .shape-1 {
+            position: absolute;
+            right: 40px;
+            top: 25px;
+            z-index: -1;
+            @media #{$tablet-device} {
+                width: 85px;
+                right: 25px;
+                top: 40px;
+            }
+            @media #{$large-mobile} {
+                top: 30px;
+            }
+        }
+
+        & .sub-title {
+            font-size: 18px;
+            line-height: 30px;
+            font-weight: 500;
+            color: $primary;
+        }
+
+        & .title {
+            font-size: 24px;
+            line-height: 36px;
+            color: #1a1a1a;
+        }
+    }
+
+    &:hover {
+
+        & .project-img {
+
+            & a {
+    
+                & img {
+                    transform: scale(1.05);
+                }
+            }
+        }
+
+        & .project-content {
+            opacity: 1;
+            visibility: visible;
+        }
+    }
+}
+
+// Home Style Three
+
+.project-item-03{
+    margin-top: 30px;
+
+    &:nth-child(2n+2) {
+
+        & .project-content {
+            padding-right: 0;
+            padding-left: 130px;
+            @media #{$desktop-device} {
+                padding-left: 40px;
+            }
+            @media #{$tablet-device} {
+                padding-left: 0;
+            }
+            
+        }
+    }
+
+    & .project-img {
+        overflow: hidden;
+        border-radius: 20px;
+
+        & a {
+            display: block;
+
+            & img {
+                width: 100%;
+                transition: $transition-default;
+            }
+        }
+    }
+
+    & .project-content {
+        padding-right: 150px;
+        @media #{$desktop-device} {
+            padding-right: 40px;
+        }
+        @media #{$tablet-device} {
+            padding-right: 0;
+        }
+        @media #{$large-mobile} {
+            margin-top: 25px;
+        }
+
+        & .title {
+            font-size: 36px;
+            line-height: 42px;
+            font-weight: 500;
+            color: #1a1a1a;
+            @media #{$tablet-device} {
+                font-size: 28px;
+                line-height: 34px;
+            }
+        }
+
+        & p {
+            font-size: 18px;
+            line-height: 28px;
+            color: #898989;
+            margin-top: 10px;
+        }
+        
+        & .read-more {
+            font-size: 15px;
+            line-height: 22px;
+            font-weight: 600;
+            text-transform: uppercase;
+            color: #1A1A1A;
+            margin-top: 20px;
+            
+            & i {
+                margin-left: 3px;
+            }
+
+            &:hover {
+                color: $primary;
+            }
+        }
+
+    }
+
+    &:hover {
+
+        & .project-img {
+
+            & a {
+    
+                & img {
+                    transform: scale(1.05);
+                }
+            }
+        }
+    }
+    
+}
+
+// Project Page
+
+.consuldal-project-section-03 {
+
+    & .project-wrap {
+        margin-top: -30px;
+    }
+
+    & .project-item {
+
+        & .project-img {
+            border-radius: 10px;
+        }
+    }
+}
