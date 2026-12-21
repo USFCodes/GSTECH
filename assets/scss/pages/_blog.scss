@@ -1,0 +1,362 @@
+/*--
+/*  13 - Blog CSS
+/*----------------------------------------*/
+
+.consuldal-blog-section {
+    background: #F3F3FB;
+    padding-top: 260px;
+    @media #{$desktop-device} {
+        padding-top: 230px;
+    }
+    @media #{$tablet-device}  {
+        padding-top: 210px;
+    }
+
+    & .blog-btn {
+        text-align: right;
+        @media #{$tablet-device} {
+            text-align: left;
+            margin-top: 30px;
+        }
+        
+        & .btn {
+            height: 60px;
+            line-height: 58px;
+            font-size: 15px;
+            border: 1px solid #ccc;
+            border-radius: 20px;
+            padding: 0 50px;
+            color: #1A1A1A;
+            background: transparent;
+            text-transform: uppercase;
+    
+            &::before {
+                background: $primary;
+            }
+    
+            &::after {
+                background: $primary;
+            }
+    
+            &:hover {
+                border: 1px solid transparent;
+                color: $white;
+            }
+        }
+    }
+}
+
+.blog-content-wrap {
+    padding-top: 30px;
+}
+
+// Single Blog
+.single-blog {
+    margin-top: 30px;
+    border-bottom: 3px solid $white;
+    border-bottom-left-radius: 20px;
+    border-bottom-right-radius: 20px;
+    transition: $transition-default; 
+    
+    & .blog-image {
+        position: relative;
+        overflow: hidden;
+        border-top-left-radius: 20px;
+        border-top-right-radius: 5px;
+        & a {
+            display: block;
+            & img {
+                width: 100%;
+                transition: $transition-default; 
+            }
+        }
+        & .top-meta {
+            position: absolute;
+            top: 0;
+            right: 0;
+
+            & .date {
+                width: 65px;
+                height: 75px;
+                text-align: center;
+                background: $white;
+                color: #898989;
+                font-size: 18px;
+                border-top-right-radius: 5px;
+                border-bottom-left-radius: 5px;
+                font-family: $heading-font;
+                display: inline-block;
+                text-align: center;
+                line-height: 30px;
+                padding: 10px;
+                & span {
+                    font-size: 36px;
+                    font-family: $heading-font;
+                    font-weight: 500;
+                    color: #1A1A1A;
+                    line-height: 30px;
+                    display: block;
+                }
+            }
+        }
+    }
+    & .blog-content {
+        padding: 0 40px 40px;
+        border-bottom-left-radius: 20px;
+        border-bottom-right-radius: 20px;
+        background: $white;
+        margin-top: -20px;
+        @media #{$desktop-device} {
+            padding: 0 25px 40px;
+        }
+
+        &  .blog-meta {
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            padding: 5px 10px;
+            position: relative;
+            z-index: 1;
+            background: $white;
+            display: inline-block;
+
+            & span {
+                font-size: 12px;
+                line-height: 24px;
+                font-family: $heading-font;
+                font-weight: 400;
+                color: #898989;
+                margin-right: 15px;
+                @media #{$small-mobile}{
+                    margin-right: 12px;
+                }
+
+                &  i {
+                    color: #1A1A1A;
+                    margin-right: 5px;
+                }
+            }
+        }
+
+        & .title {
+            font-size: 24px;
+            line-height: 30px;
+            font-weight: 700;
+            color: #1A1A1A;
+            margin-top: 25px;
+            @media #{$desktop-device} {
+                padding-right: 0;
+            }
+        }
+    }
+
+    & .blog-btn-link {
+        font-size: 15px;
+        font-weight: 600;
+        color: #1A1A1A;
+        text-transform: uppercase;
+        margin-top: 15px;
+        transition: $transition-default;
+
+        & i {
+            margin-left: 3px;
+        }
+
+        &:hover {
+            color: $primary;
+        }
+    }
+
+    &:hover {
+        border-bottom: 3px solid $primary;
+
+       & .blog-image {
+            & a {
+                & img {
+                    transform: scale(1.1);
+                }
+            }
+        }
+    }
+}
+
+
+// Home Style Two
+
+.consuldal-blog-section-02 {
+    background: $white;
+    padding-top: 120px;
+
+    & .blog-btn {
+        text-align: right;
+
+        
+        & .btn {
+            border-radius: 5px;
+        }
+    }
+
+    & .single-blog {
+        margin-top: 30px;
+        border: 1px solid #ccc;
+        border-radius: 20px;
+        
+        & .blog-image {
+            border-top-right-radius: 20px;
+
+            & .top-meta {
+                top: 15px;
+                left: 15px;
+                right: auto;
+    
+                & .date {
+                    border-radius: 5px;
+                }
+            }
+        }
+        & .blog-content {
+            padding: 20px 40px 40px;
+            background: $white;
+            margin-top: 0;
+    
+            &  .blog-meta {
+                border: 0;
+                border-radius: 0;
+                padding: 0;
+            }
+    
+            & .title {
+                margin-top: 15px;
+            }
+        }
+    
+        &:hover {
+            border-bottom: 1px solid #ccc;
+        }
+    }
+}
+
+.consuldal-blog-section-02 {
+    @media #{$desktop-device} {
+        padding-top: 100px;
+        & .single-blog {
+            
+            & .blog-content {
+                padding: 20px 25px 40px;
+            }
+        }
+    }
+    @media #{$tablet-device} {
+        padding-top: 80px;
+        & .blog-btn {
+            text-align: left;
+        }
+    }
+    @media #{$large-mobile} {
+        padding-top: 60px;
+    }
+}
+
+// Home Style Three
+
+.consuldal-blog-section-03 {
+    
+
+    & .blog-wrap {
+        margin-top: -20px;
+    }
+
+    & .section-title {
+        max-width: 650px;
+    }
+
+    & .blog-btn {
+        text-align: right;
+        @media #{$tablet-device} {
+            text-align: left;
+        }
+
+        
+        & .btn {
+            border-radius: 5px;
+        }
+    }
+
+    & .single-blog {
+        background: $white;
+        box-shadow: 0px 0px 10px 0px rgba(0, 0, 0, 0.15);
+        margin-top: 30px;
+        border: 0;
+        border-radius: 20px;
+        
+        & .blog-image {
+            border-top-right-radius: 20px;
+
+        }
+        
+        & .blog-content {
+            position: relative;
+            padding: 30px 40px 40px;
+            background: $white;
+            margin-top: 0;
+            @media #{$tablet-device} {
+                padding: 30px 30px 40px;
+            }
+    
+            &  .blog-meta {
+                position: absolute;
+                right: 20px;
+                top: -25px;
+                border: 0;
+                background: $primary;
+                height: 50px;
+                line-height: 50px;
+                padding: 0 20px;
+                border-radius: 50px;
+
+                & p {
+                    font-size: 15px;
+                    font-weight: 600;
+                    text-transform: uppercase;
+                    color: $white;
+
+                    & a {
+                        color: $white;
+                    }
+
+                    & i {
+                        margin-right: 5px;
+                    }
+                }
+            }
+
+            & .date {
+                font-size: 18px;
+                line-height: 28px;
+                color: #898989;
+
+                & i {
+                    font-size: 15px;
+                    color: $primary;
+                    margin-right: 5px;
+                }
+            }
+    
+            & .title {
+                margin-top: 15px;
+            }
+
+            & .blog-btn-wrap {
+                text-align: right;
+            }
+        }
+    
+        &:hover {
+            border-bottom: 0;
+        }
+    }
+}
+
+// Blog Grid Page
+.blog-grid-wrap {
+    margin-top: -30px;
+}
