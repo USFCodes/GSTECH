@@ -121,3 +121,8 @@ export function closeModal() {
 export function formatEuro(amount) {
   return `€ ${Number(amount).toLocaleString('pt-PT')}`;
 }
+
+export function formatCFA(amount) {
+  const formatted = String(Math.round(Number(amount) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00A0');
+  return `${formatted} FCFA`;
+}

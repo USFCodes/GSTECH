@@ -97,7 +97,7 @@ export function mountLayout(activePage) {
               </p>
             </div>
             <div class="footer-col">
-              <h4>Empresa</h4>
+              <h4><a class="footer-heading-link" href="/login">Empresa</a></h4>
               <ul class="footer-links">
                 <li><a href="/servicos">Serviços</a></li>
                 <li><a href="/projetos">Projetos Realizados</a></li>
@@ -145,19 +145,88 @@ export function mountLayout(activePage) {
   }
 }
 
+function mountScrollProgress() {
+  if (document.getElementById('scroll-progress-btn')) return null;
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.id = 'scroll-progress-btn';
+  btn.className = 'scroll-progress-btn';
+  btn.setAttribute('aria-label', 'Voltar ao topo da página');
+  btn.title = 'Voltar ao topo';
+  btn.innerHTML = `
+    <svg class="scroll-progress-svg" viewBox="0 0 48 48" aria-hidden="true">
+      <circle class="scroll-progress-track" cx="24" cy="24" r="20"></circle>
+      <circle class="scroll-progress-ring" cx="24" cy="24" r="20"></circle>
+    </svg>
+    <span class="scroll-progress-pct">0%</span>
+    <svg class="scroll-progress-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M12 19V5"></path>
+      <path d="m5 12 7-7 7 7"></path>
+    </svg>
+  `;
+  btn.addEventListener('click', () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+  document.body.appendChild(btn);
+  return btn;
+}
+
 function bindHeaderBehaviors() {
   const header = document.getElementById('site-header');
   const toggleBtn = document.getElementById('menu-toggle');
   const closeBtn = document.getElementById('drawer-close');
   const drawer = document.getElementById('mobile-drawer');
   const backdrop = document.getElementById('drawer-backdrop');
+  const progressBtn = mountScrollProgress();
+  const progressRing = progressBtn ? progressBtn.querySelector('.scroll-progress-ring') : null;
+  const progressPct = progressBtn ? progressBtn.querySelector('.scroll-progress-pct') : null;
+  const circumference = 125.66;
+
+  let lastScrollY = window.scrollY;
+  let ticking = false;
+
+  const updateOnScroll = () => {
+    ticking = false;
+    const y = Math.max(0, window.scrollY);
+    const drawerOpen = drawer && drawer.classList.contains('is-open');
+
+    if (header) {
+      header.classList.toggle('is-scrolled', y > 18);
+      if (drawerOpen || y <= 88) {
+        header.classList.remove('is-hidden');
+      } else {
+        const delta = y - lastScrollY;
+        if (delta > 6) {
+          header.classList.add('is-hidden');
+        } else if (delta < -6) {
+          header.classList.remove('is-hidden');
+        }
+      }
+    }
+
+    if (progressBtn && progressRing && progressPct) {
+      const docEl = document.documentElement;
+      const maxScroll = Math.max(1, docEl.scrollHeight - window.innerHeight);
+      const ratio = Math.min(1, Math.max(0, y / maxScroll));
+      const pct = Math.round(ratio * 100);
+      progressRing.style.strokeDashoffset = String(circumference * (1 - ratio));
+      progressPct.textContent = `${pct}%`;
+      progressBtn.classList.toggle('is-visible', y > 24);
+    }
+
+    lastScrollY = y;
+  };
 
   const onScroll = () => {
-    if (!header) return;
-    header.classList.toggle('is-scrolled', window.scrollY > 12);
+    if (!ticking) {
+      ticking = true;
+      window.requestAnimationFrame(updateOnScroll);
+    }
   };
-  onScroll();
+
+  updateOnScroll();
   window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('resize', onScroll, { passive: true });
 
   const setOpen = (open) => {
     if (!drawer || !backdrop || !toggleBtn) return;
@@ -166,6 +235,7 @@ function bindHeaderBehaviors() {
     drawer.setAttribute('aria-hidden', String(!open));
     toggleBtn.setAttribute('aria-expanded', String(open));
     document.body.style.overflow = open ? 'hidden' : '';
+    if (open && header) header.classList.remove('is-hidden');
     if (open && closeBtn) closeBtn.focus();
     if (!open) toggleBtn.focus();
   };
@@ -217,7 +287,19 @@ function bindNewsletterForm() {
       } else {
         msg.textContent = data.message;
         msg.classList.add('is-ok');
-        if (!data.duplicate) form.reset();
+        if (!data.duplicate) {
+          form.reset();
+          import('./firebase-client.js')
+            .then(({ submitPublicNotification }) =>
+              submitPublicNotification({
+                type: 'newsletter',
+                title: `Nova inscrição na newsletter: ${email}`,
+                senderEmail: email,
+                message: `O endereço ${email} subscreveu as novidades da GSTech.`,
+              })
+            )
+            .catch(() => {});
+        }
       }
     } catch {
       msg.textContent = 'Erro de ligação. Tente novamente em instantes.';

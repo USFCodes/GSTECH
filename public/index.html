@@ -23,13 +23,20 @@
   <main id="main-content">
     <!-- Full-Viewport Dark Precision Hero -->
     <section class="hero-stage">
-      <img
-        class="hero-bg"
-        src="/images/service-infra.jpg"
-        alt=""
-        aria-hidden="true"
-        loading="eager"
-      />
+      <div class="hero-bg-slider" id="hero-bg-slider" aria-hidden="true">
+        <img
+          class="hero-bg hero-bg-slide is-active"
+          src="/images/service-infra.jpg"
+          alt=""
+          loading="eager"
+        />
+        <img
+          class="hero-bg hero-bg-slide"
+          src="/images/hero-office.jpg"
+          alt=""
+          loading="eager"
+        />
+      </div>
       <div class="hero-vignette" aria-hidden="true"></div>
 
       <div class="container hero-center">
@@ -87,27 +94,13 @@
       <div class="container">
         <div class="section-header">
           <div class="section-header-copy">
-            <p class="kicker">Casos de sucesso</p>
-            <h2>Resultados medidos em operações reais<span class="accent-dot">.</span></h2>
-            <p class="lead">Projetos recentes em que simplificámos processos, aumentámos estabilidade técnica e acelerámos vendas.</p>
+            <p class="kicker">Projetos em destaque</p>
+            <h2>Impacto dos nossos projetos<span class="accent-dot">.</span></h2>
+            <p class="lead">Plataformas criadas pela GSTech na Guiné-Bissau para modernizar escolas, rastreamento e gestão empresarial.</p>
           </div>
           <a class="btn btn-outline-dark" href="/projetos">Explorar portfólio</a>
         </div>
-        <div class="grid-3" id="projects-grid"></div>
-      </div>
-    </section>
-
-    <!-- Processo (Pure Black) -->
-    <section class="section">
-      <div class="container">
-        <div class="section-header">
-          <div class="section-header-copy">
-            <p class="kicker">Como trabalhamos</p>
-            <h2>Da estratégia à operação em três etapas<span class="accent-dot">.</span></h2>
-            <p class="lead">Comunicação transparente, entregas verificáveis e suporte próximo após a entrada em produção.</p>
-          </div>
-        </div>
-        <div class="process-list" id="process-list"></div>
+        <div class="projects-slider" id="projects-showcase" aria-roledescription="carrossel" aria-label="Projetos em destaque"></div>
       </div>
     </section>
 
@@ -118,10 +111,10 @@
           <div class="section-header-copy">
             <p class="kicker">Clientes</p>
             <h2>Quem confia na GSTech<span class="accent-dot">.</span></h2>
-            <p class="lead">Parcerias duradouras com gestores e equipas que precisavam de previsibilidade técnica.</p>
+            <p class="lead">Parcerias institucionais e empresariais em Bissau construídas com rigor técnico e proximidade.</p>
           </div>
         </div>
-        <div class="grid-3 grid-dark-hairline" id="testimonials-grid"></div>
+        <div class="testimonials-showcase" id="testimonials-grid"></div>
       </div>
     </section>
 

@@ -1,0 +1,160 @@
+{
+  "entities": {
+    "Service": {
+      "title": "Service",
+      "description": "Serviço oferecido pela GSTech e exibido no site público",
+      "type": "object",
+      "properties": {
+        "number": { "type": "string", "minLength": 1, "maxLength": 10 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "category": { "type": "string", "minLength": 2, "maxLength": 50 },
+        "shortDesc": { "type": "string", "minLength": 10, "maxLength": 400 },
+        "fullDesc": { "type": "string", "minLength": 10, "maxLength": 3000 },
+        "deliverables": { "type": "array", "description": "Lista de até 20 entregáveis" },
+        "timeline": { "type": "string", "maxLength": 80 },
+        "priceHint": { "type": "string", "maxLength": 80 },
+        "image": { "type": "string", "maxLength": 500 },
+        "imageAlt": { "type": "string", "maxLength": 200 },
+        "featuredWide": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["Publicado", "Rascunho"] },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["number", "title", "category", "shortDesc", "fullDesc", "deliverables", "featuredWide", "status", "ownerId", "createdAt", "updatedAt"]
+    },
+    "GalleryItem": {
+      "title": "GalleryItem",
+      "description": "Fotografia ou registo de evento publicado na Galeria por ano",
+      "type": "object",
+      "properties": {
+        "year": { "type": "string", "pattern": "^[0-9]{4}$", "minLength": 4, "maxLength": 4 },
+        "publishDate": { "type": "string", "minLength": 4, "maxLength": 40 },
+        "dateLabel": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "eventType": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "location": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "description": { "type": "string", "minLength": 4, "maxLength": 2000 },
+        "image": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "alt": { "type": "string", "maxLength": 200 },
+        "status": { "type": "string", "enum": ["Publicado", "Rascunho"] },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["year", "publishDate", "dateLabel", "title", "eventType", "location", "description", "image", "status", "ownerId", "createdAt", "updatedAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Mensagem de contacto, inscrição de newsletter ou aviso interno",
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "enum": ["contact", "newsletter", "system"] },
+        "title": { "type": "string", "minLength": 2, "maxLength": 180 },
+        "senderName": { "type": "string", "maxLength": 120 },
+        "senderEmail": { "type": "string", "maxLength": 160 },
+        "senderPhone": { "type": "string", "maxLength": 40 },
+        "company": { "type": "string", "maxLength": 120 },
+        "service": { "type": "string", "maxLength": 120 },
+        "message": { "type": "string", "minLength": 2, "maxLength": 2500 },
+        "reference": { "type": "string", "maxLength": 40 },
+        "status": { "type": "string", "enum": ["new", "read", "replied"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["type", "title", "message", "status", "createdAt", "updatedAt"]
+    },
+    "StaffMember": {
+      "title": "StaffMember",
+      "description": "Registo de trabalhador da GSTech gerido pelo Controlador Geral",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "email": { "type": "string", "minLength": 5, "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "role": { "type": "string", "enum": ["Controlador Geral", "Designer", "IT", "Técnicos", "Secretaria", "Tesouraria"] },
+        "status": { "type": "string", "enum": ["Ativo", "Inativo"] },
+        "notes": { "type": "string", "maxLength": 600 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "email", "role", "status", "ownerId", "createdAt", "updatedAt"]
+    },
+    "StaffPrivateAuth": {
+      "title": "StaffPrivateAuth",
+      "description": "Hash encriptado (scrypt) da palavra-passe do trabalhador, isolado em subcoleção privada",
+      "type": "object",
+      "properties": {
+        "passwordHash": { "type": "string", "minLength": 16, "maxLength": 300 },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "passwordUpdatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["passwordHash", "updatedBy", "passwordUpdatedAt"]
+    },
+    "Activity": {
+      "title": "Activity",
+      "description": "Histórico de atividades do painel do Owner",
+      "type": "object",
+      "properties": {
+        "actorName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "actorRole": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "action": { "type": "string", "minLength": 2, "maxLength": 240 },
+        "category": { "type": "string", "enum": ["service", "gallery", "notification", "staff", "settings"] },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorName", "actorRole", "action", "category", "ownerId", "createdAt"]
+    },
+    "CompanySettings": {
+      "title": "CompanySettings",
+      "description": "Definições institucionais e aviso de destaque da GSTech",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "tagline": { "type": "string", "maxLength": 240 },
+        "location": { "type": "string", "maxLength": 120 },
+        "address": { "type": "string", "maxLength": 200 },
+        "phonePrimary": { "type": "string", "maxLength": 40 },
+        "phoneSecondary": { "type": "string", "maxLength": 40 },
+        "email": { "type": "string", "maxLength": 160 },
+        "hours": { "type": "string", "maxLength": 120 },
+        "announcementTitle": { "type": "string", "maxLength": 160 },
+        "announcementBody": { "type": "string", "maxLength": 600 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "ownerId", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/services/{serviceId}": {
+      "schema": { "$ref": "#/entities/Service" },
+      "description": "Catálogo de serviços publicados e rascunhos geridos pelo painel"
+    },
+    "/gallery/{photoId}": {
+      "schema": { "$ref": "#/entities/GalleryItem" },
+      "description": "Galeria fotográfica organizada por ano e data de publicação"
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "Mensagens recebidas do site público, inscrições de newsletter e avisos internos"
+    },
+    "/staff/{staffId}": {
+      "schema": { "$ref": "#/entities/StaffMember" },
+      "description": "Equipa da GSTech e respetivos cargos (PII protegida)"
+    },
+    "/staff/{staffId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/StaffPrivateAuth" },
+      "description": "Hash scrypt de palavra-passe isolado por trabalhador"
+    },
+    "/activities/{activityId}": {
+      "schema": { "$ref": "#/entities/Activity" },
+      "description": "Registo de atividades recentes do painel"
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/CompanySettings" },
+      "description": "Configurações globais e avisos da empresa"
+    }
+  }
+}

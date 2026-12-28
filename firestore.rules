@@ -1,0 +1,317 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner() {
+      return isVerified() && (
+        request.auth.token.email == 'usfcoded@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isSafeImageUrl(val) {
+      return val is string && val.size() <= 500 && (
+        val.size() == 0 ||
+        val.matches('^https://.*') ||
+        val.matches('^/images/.*') ||
+        val.matches('^/uploads/.*') ||
+        val.matches('^/assets/.*')
+      );
+    }
+
+    function isValidDeliverables(list) {
+      return list is list && list.size() <= 20 && (
+        list.size() == 0 || (list[0] is string && list[0].size() <= 300)
+      );
+    }
+
+    // Entity validation blueprints
+    function isValidService(data) {
+      return data.keys().hasAll([
+        'number', 'title', 'category', 'shortDesc', 'fullDesc',
+        'deliverables', 'featuredWide', 'status', 'ownerId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'number', 'title', 'category', 'shortDesc', 'fullDesc',
+        'deliverables', 'timeline', 'priceHint', 'image', 'imageAlt',
+        'featuredWide', 'status', 'ownerId', 'createdAt', 'updatedAt'
+      ]) &&
+      isBoundedString(data.number, 1, 10) &&
+      isBoundedString(data.title, 2, 140) &&
+      isBoundedString(data.category, 2, 50) &&
+      isBoundedString(data.shortDesc, 10, 400) &&
+      isBoundedString(data.fullDesc, 10, 3000) &&
+      isValidDeliverables(data.deliverables) &&
+      isOptionalString(data, 'timeline', 80) &&
+      isOptionalString(data, 'priceHint', 80) &&
+      (!('image' in data) || isSafeImageUrl(data.image)) &&
+      isOptionalString(data, 'imageAlt', 200) &&
+      data.featuredWide is bool &&
+      data.status in ['Publicado', 'Rascunho'] &&
+      isBoundedString(data.ownerId, 1, 128) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidGalleryItem(data) {
+      return data.keys().hasAll([
+        'year', 'publishDate', 'dateLabel', 'title', 'eventType',
+        'location', 'description', 'image', 'status', 'ownerId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'year', 'publishDate', 'dateLabel', 'title', 'eventType',
+        'location', 'description', 'image', 'alt', 'status',
+        'ownerId', 'createdAt', 'updatedAt'
+      ]) &&
+      isBoundedString(data.year, 4, 4) &&
+      data.year.matches('^[0-9]{4}$') &&
+      isBoundedString(data.publishDate, 4, 40) &&
+      isBoundedString(data.dateLabel, 2, 60) &&
+      isBoundedString(data.title, 2, 140) &&
+      isBoundedString(data.eventType, 2, 60) &&
+      isBoundedString(data.location, 2, 120) &&
+      isBoundedString(data.description, 4, 2000) &&
+      isSafeImageUrl(data.image) &&
+      data.image.size() >= 1 &&
+      isOptionalString(data, 'alt', 200) &&
+      data.status in ['Publicado', 'Rascunho'] &&
+      isBoundedString(data.ownerId, 1, 128) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['type', 'title', 'message', 'status', 'createdAt', 'updatedAt']) &&
+      data.keys().hasOnly([
+        'type', 'title', 'senderName', 'senderEmail', 'senderPhone',
+        'company', 'service', 'message', 'reference', 'status', 'createdAt', 'updatedAt'
+      ]) &&
+      data.type in ['contact', 'newsletter', 'system'] &&
+      isBoundedString(data.title, 2, 180) &&
+      isOptionalString(data, 'senderName', 120) &&
+      isOptionalString(data, 'senderEmail', 160) &&
+      isOptionalString(data, 'senderPhone', 40) &&
+      isOptionalString(data, 'company', 120) &&
+      isOptionalString(data, 'service', 120) &&
+      isBoundedString(data.message, 2, 2500) &&
+      isOptionalString(data, 'reference', 40) &&
+      data.status in ['new', 'read', 'replied'] &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidStaffMember(data) {
+      return data.keys().hasAll(['name', 'email', 'role', 'status', 'ownerId', 'createdAt', 'updatedAt']) &&
+      data.keys().hasOnly([
+        'name', 'email', 'phone', 'role', 'status', 'notes', 'ownerId', 'createdAt', 'updatedAt'
+      ]) &&
+      isBoundedString(data.name, 2, 120) &&
+      isBoundedString(data.email, 5, 160) &&
+      isOptionalString(data, 'phone', 40) &&
+      data.role in ['Controlador Geral', 'Designer', 'IT', 'Técnicos', 'Secretaria', 'Tesouraria'] &&
+      data.status in ['Ativo', 'Inativo'] &&
+      isOptionalString(data, 'notes', 600) &&
+      isBoundedString(data.ownerId, 1, 128) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidStaffPrivateAuth(data) {
+      return data.keys().hasAll(['passwordHash', 'updatedBy', 'passwordUpdatedAt']) &&
+      data.keys().hasOnly(['passwordHash', 'updatedBy', 'passwordUpdatedAt']) &&
+      isBoundedString(data.passwordHash, 16, 300) &&
+      isBoundedString(data.updatedBy, 1, 128) &&
+      data.passwordUpdatedAt is timestamp;
+    }
+
+    function isValidActivity(data) {
+      return data.keys().hasAll(['actorName', 'actorRole', 'action', 'category', 'ownerId', 'createdAt']) &&
+      data.keys().hasOnly(['actorName', 'actorRole', 'action', 'category', 'ownerId', 'createdAt']) &&
+      isBoundedString(data.actorName, 2, 120) &&
+      isBoundedString(data.actorRole, 2, 60) &&
+      isBoundedString(data.action, 2, 240) &&
+      data.category in ['service', 'gallery', 'notification', 'staff', 'settings'] &&
+      isBoundedString(data.ownerId, 1, 128) &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidCompanySettings(data) {
+      return data.keys().hasAll(['name', 'ownerId', 'updatedAt']) &&
+      data.keys().hasOnly([
+        'name', 'tagline', 'location', 'address', 'phonePrimary', 'phoneSecondary',
+        'email', 'hours', 'announcementTitle', 'announcementBody', 'ownerId', 'updatedAt'
+      ]) &&
+      isBoundedString(data.name, 2, 100) &&
+      isOptionalString(data, 'tagline', 240) &&
+      isOptionalString(data, 'location', 120) &&
+      isOptionalString(data, 'address', 200) &&
+      isOptionalString(data, 'phonePrimary', 40) &&
+      isOptionalString(data, 'phoneSecondary', 40) &&
+      isOptionalString(data, 'email', 160) &&
+      isOptionalString(data, 'hours', 120) &&
+      isOptionalString(data, 'announcementTitle', 160) &&
+      isOptionalString(data, 'announcementBody', 600) &&
+      isBoundedString(data.ownerId, 1, 128) &&
+      data.updatedAt is timestamp;
+    }
+
+    // Admins allowlist (Owner only)
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && isOwner();
+      allow list: if isOwner();
+      allow create, update, delete: if isValidId(adminUid) && isOwner();
+    }
+
+    // Services — Public read for published items; full CRUD for Owner
+    match /services/{serviceId} {
+      allow get: if isValidId(serviceId) && (existing().status == 'Publicado' || isOwner());
+      allow list: if existing().status == 'Publicado' || isOwner();
+      allow create: if isOwner() && isValidId(serviceId) && isValidService(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwner() && isValidId(serviceId) && isValidService(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'number', 'title', 'category', 'shortDesc', 'fullDesc',
+          'deliverables', 'timeline', 'priceHint', 'image', 'imageAlt',
+          'featuredWide', 'status', 'updatedAt'
+        ]);
+      allow delete: if isOwner() && isValidId(serviceId);
+    }
+
+    // Gallery — Public read for published photos; full CRUD for Owner
+    match /gallery/{photoId} {
+      allow get: if isValidId(photoId) && (existing().status == 'Publicado' || isOwner());
+      allow list: if existing().status == 'Publicado' || isOwner();
+      allow create: if isOwner() && isValidId(photoId) && isValidGalleryItem(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwner() && isValidId(photoId) && isValidGalleryItem(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'year', 'publishDate', 'dateLabel', 'title', 'eventType',
+          'location', 'description', 'image', 'alt', 'status', 'updatedAt'
+        ]);
+      allow delete: if isOwner() && isValidId(photoId);
+    }
+
+    // Notifications — Public validated create for contact/newsletter; Owner only read/manage (PII)
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isOwner();
+      allow list: if isOwner();
+      allow create: if isValidId(notificationId) && isValidNotification(incoming()) &&
+        incoming().status == 'new' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          (incoming().type in ['contact', 'newsletter']) ||
+          (incoming().type == 'system' && isOwner())
+        );
+      allow update: if isOwner() && isValidId(notificationId) && isValidNotification(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().type == existing().type &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isOwner() && isValidId(notificationId);
+    }
+
+    // Staff directory — Strictly Owner only (contains PII)
+    match /staff/{staffId} {
+      allow get: if isValidId(staffId) && isOwner();
+      allow list: if isOwner();
+      allow create: if isOwner() && isValidId(staffId) && isValidStaffMember(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwner() && isValidId(staffId) && isValidStaffMember(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'email', 'phone', 'role', 'status', 'notes', 'updatedAt'
+        ]);
+      allow delete: if isOwner() && isValidId(staffId);
+
+      // Master-gated private subcollection holding server-hashed password (scrypt)
+      match /private/{docId} {
+        allow get: if isValidId(staffId) && isValidId(docId) && isOwner() &&
+          exists(/databases/$(database)/documents/staff/$(staffId));
+        allow list: if false;
+        allow create, update: if isValidId(staffId) && isValidId(docId) && isOwner() &&
+          isValidStaffPrivateAuth(incoming()) &&
+          incoming().updatedBy == request.auth.uid &&
+          incoming().passwordUpdatedAt == request.time &&
+          exists(/databases/$(database)/documents/staff/$(staffId));
+        allow delete: if isValidId(staffId) && isValidId(docId) && isOwner();
+      }
+    }
+
+    // Activities — Append-only timeline (Owner only)
+    match /activities/{activityId} {
+      allow get: if isValidId(activityId) && isOwner();
+      allow list: if isOwner();
+      allow create: if isOwner() && isValidId(activityId) && isValidActivity(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isOwner() && isValidId(activityId);
+    }
+
+    // Company Settings — Public read for company info; Owner write
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && (settingId == 'company' || isOwner());
+      allow list: if isOwner();
+      allow create: if isOwner() && isValidId(settingId) && isValidCompanySettings(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwner() && isValidId(settingId) && isValidCompanySettings(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'tagline', 'location', 'address', 'phonePrimary', 'phoneSecondary',
+          'email', 'hours', 'announcementTitle', 'announcementBody', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+  }
+}

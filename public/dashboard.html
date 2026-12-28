@@ -1,0 +1,825 @@
+<!doctype html>
+<html lang="pt">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Painel do Owner — GSTech</title>
+  <meta name="description" content="Painel de administração GSTech para gerir serviços, galeria por ano, notificações e equipa." />
+  <link rel="icon" type="image/svg+xml" href="/images/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/dashboard.css" />
+</head>
+<body>
+  <!-- Auth Gate (Google Sign-In for Controlador Geral) -->
+  <section class="auth-gate" id="auth-gate" aria-label="Acesso ao painel GSTech">
+    <div class="auth-gate-card">
+      <img
+        class="auth-gate-logo"
+        src="/assets/aistudio/WhatsApp-Image-2026-12-21-at-10-30-30-removebg-preview_ab466dbb.png"
+        alt="Logotipo GSTech"
+      />
+      <h1>Painel do Owner</h1>
+      <p>
+        Inicie sessão com a conta Google autorizada do <strong>Controlador Geral</strong> para gerir Serviços, Galeria, Notificações e Equipa.
+      </p>
+      <button type="button" class="google-btn" id="owner-google-btn">
+        <svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.4H12v4.5h6.5c-.3 1.5-1.1 2.7-2.4 3.6v3h3.9c2.2-2.1 3.5-5.1 3.5-8.7Z" />
+          <path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.2 0-5.8-2.1-6.8-5H1.2v3.1C3.2 21.4 7.3 24 12 24Z" />
+          <path fill="#FBBC05" d="M5.2 14.3c-.2-.7-.4-1.5-.4-2.3s.1-1.6.4-2.3V6.6H1.2C.4 8.2 0 10.1 0 12s.4 3.8 1.2 5.4l4-3.1Z" />
+          <path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4C18 1.2 15.2 0 12 0 7.3 0 3.2 2.6 1.2 6.6l4 3.1c1-2.9 3.6-4.9 6.8-4.9Z" />
+        </svg>
+        <span>Entrar com Google</span>
+      </button>
+      <div class="auth-gate-error" id="auth-gate-error" role="alert"></div>
+      <a class="auth-gate-back" href="/login">← Voltar à página de login</a>
+    </div>
+  </section>
+
+  <!-- Main Owner Dashboard Shell -->
+  <div class="db-shell" id="db-shell">
+    <!-- White Left Sidebar (full on desktop, compact icon-only rail on tablet & mobile) -->
+    <aside class="db-sidebar" id="db-sidebar" aria-label="Navegação do painel">
+      <a class="db-brand" href="/" title="Ir para o site GSTech" aria-label="GSTech">
+        <img
+          src="/assets/aistudio/WhatsApp-Image-2026-12-21-at-10-30-30-removebg-preview_ab466dbb.png"
+          alt="GSTech"
+        />
+        <span class="db-brand-text">Tech</span>
+      </a>
+
+      <div class="db-side-profile" title="Perfil ativo">
+        <div class="db-avatar" id="side-avatar">GS</div>
+        <div class="db-side-profile-info">
+          <p class="db-side-profile-name" id="side-name">Controlador Geral</p>
+          <p class="db-side-profile-role" id="side-role">Owner · GSTech</p>
+        </div>
+      </div>
+
+      <nav class="db-nav">
+        <button type="button" class="db-nav-btn is-active" data-view="overview" title="Overview" aria-label="Overview">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" rx="1.5" />
+            <rect x="14" y="3" width="7" height="7" rx="1.5" />
+            <rect x="3" y="14" width="7" height="7" rx="1.5" />
+            <rect x="14" y="14" width="7" height="7" rx="1.5" />
+          </svg>
+          <span class="db-nav-label">Overview</span>
+        </button>
+
+        <button type="button" class="db-nav-btn" data-view="services" title="Serviços" aria-label="Serviços">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2" y="7" width="20" height="14" rx="2" />
+            <path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2" />
+          </svg>
+          <span class="db-nav-label">Serviços</span>
+        </button>
+
+        <button type="button" class="db-nav-btn" data-view="gallery" title="Galeria" aria-label="Galeria">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="18" height="18" rx="2" />
+            <circle cx="8.5" cy="8.5" r="1.5" />
+            <path d="m21 15-5-5L5 21" />
+          </svg>
+          <span class="db-nav-label">Galeria</span>
+        </button>
+
+        <button type="button" class="db-nav-btn" data-view="notifications" title="Notificações" aria-label="Notificações">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+            <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+          </svg>
+          <span class="db-nav-label">Notificações</span>
+          <span class="db-nav-count is-empty" id="nav-notif-count">0</span>
+        </button>
+
+        <button type="button" class="db-nav-btn" data-view="settings" title="Configurações" aria-label="Configurações">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c0 .66.39 1.26 1 1.51H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" />
+          </svg>
+          <span class="db-nav-label">Configurações</span>
+        </button>
+      </nav>
+
+      <div class="db-side-footer">
+        <a class="db-side-link" href="/" target="_blank" rel="noopener noreferrer" title="Ver site público" aria-label="Ver site público">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+            <polyline points="15 3 21 3 21 9" />
+            <line x1="10" y1="14" x2="21" y2="3" />
+          </svg>
+          <span class="db-nav-label">Ver site público</span>
+        </a>
+        <button type="button" class="db-side-link is-danger" id="logout-btn" title="Terminar sessão" aria-label="Terminar sessão">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+            <polyline points="16 17 21 12 16 7" />
+            <line x1="21" y1="12" x2="9" y2="12" />
+          </svg>
+          <span class="db-nav-label">Terminar sessão</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Right Area -->
+    <div class="db-main">
+      <header class="db-topbar">
+        <div class="db-topbar-left">
+          <p class="db-greeting">Bem-vindo, <strong id="top-greeting-name">Controlador Geral</strong></p>
+          <span class="db-mode-tag" id="demo-mode-pill" hidden>Demo</span>
+        </div>
+
+        <div class="db-topbar-right">
+          <button type="button" class="db-icon-btn" id="quick-refresh-btn" title="Atualizar dados" aria-label="Atualizar dados">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+              <path d="M3 3v5h5" />
+              <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+              <path d="M16 16h5v5" />
+            </svg>
+          </button>
+
+          <button type="button" class="db-icon-btn" id="bell-btn" aria-label="Notificações" aria-expanded="false" aria-controls="notif-popover">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+              <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+            </svg>
+            <span class="db-bell-dot" id="bell-dot"></span>
+          </button>
+
+          <!-- Floating Notifications Popover -->
+          <div class="notif-popover" id="notif-popover" aria-label="Últimas notificações">
+            <div class="notif-pop-head">
+              <span>Notificações</span>
+              <span class="notif-pop-badge" id="pop-unread-badge">0</span>
+            </div>
+            <div class="notif-pop-list" id="pop-list"></div>
+            <div class="notif-pop-foot">
+              <button type="button" id="pop-mark-all">Marcar todas como lidas</button>
+              <button type="button" id="pop-view-all" style="color:var(--db-primary);">Ver todas</button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main class="db-content">
+        <!-- 1. OVERVIEW -->
+        <section class="db-view is-active" id="view-overview" aria-label="Overview">
+          <div class="view-head">
+            <div>
+              <h1>Overview</h1>
+              <p>Resumo da operação, publicações e equipa GSTech.</p>
+            </div>
+            <div class="view-actions">
+              <button type="button" class="btn btn-outline btn-action" data-goto="gallery">+ Nova Foto</button>
+              <button type="button" class="btn btn-primary btn-action" data-goto="services">+ Novo Serviço</button>
+            </div>
+          </div>
+
+          <!-- Unified 4-Container KPI Strip: 1 row (4 cols) on desktop & tablet, 2 rows (2x2) compact on mobile -->
+          <div class="ov-kpi-strip" aria-label="Indicadores principais">
+            <article class="kpi-ring-card" data-goto="services" role="button" tabindex="0">
+              <div class="kpi-top-row">
+                <div class="kpi-icon-pill is-blue" aria-hidden="true">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="2" y="7" width="20" height="14" rx="2" />
+                    <path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2" />
+                  </svg>
+                </div>
+                <svg class="kpi-ring" viewBox="0 0 80 80" aria-hidden="true">
+                  <circle cx="40" cy="40" r="32" fill="none" stroke="#e9eeff" stroke-width="7.5" />
+                  <circle id="kpi-services-ring" cx="40" cy="40" r="32" fill="none" stroke="#3b5bdb" stroke-width="7.5" stroke-linecap="round" stroke-dasharray="201" stroke-dashoffset="201" transform="rotate(-90 40 40)" />
+                  <text id="kpi-services-pct" x="40" y="45" text-anchor="middle" font-size="15" font-weight="700" fill="#2c49c2">0%</text>
+                </svg>
+              </div>
+              <div class="kpi-bottom">
+                <p class="kpi-num" id="kpi-services-num">0</p>
+                <p class="kpi-label">Serviços publicados</p>
+              </div>
+            </article>
+
+            <article class="kpi-ring-card" data-goto="notifications" role="button" tabindex="0">
+              <div class="kpi-top-row">
+                <div class="kpi-icon-pill is-orange" aria-hidden="true">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M4 4h16v12H5.17L4 17.17V4z" />
+                  </svg>
+                </div>
+                <svg class="kpi-ring" viewBox="0 0 80 80" aria-hidden="true">
+                  <circle cx="40" cy="40" r="32" fill="none" stroke="#fef0d0" stroke-width="7.5" />
+                  <circle id="kpi-unread-ring" cx="40" cy="40" r="32" fill="none" stroke="#f59e0b" stroke-width="7.5" stroke-linecap="round" stroke-dasharray="201" stroke-dashoffset="201" transform="rotate(-90 40 40)" />
+                  <text id="kpi-unread-pct" x="40" y="45" text-anchor="middle" font-size="15" font-weight="700" fill="#d97706">0%</text>
+                </svg>
+              </div>
+              <div class="kpi-bottom">
+                <p class="kpi-num" id="kpi-unread-num">0</p>
+                <p class="kpi-label">Mensagens por ler</p>
+              </div>
+            </article>
+
+            <article class="kpi-grad-card is-violet" data-goto="gallery" role="button" tabindex="0">
+              <div class="kpi-top-row">
+                <div class="kpi-grad-icon" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="3" width="18" height="18" rx="3" />
+                    <circle cx="8.5" cy="8.5" r="1.5" />
+                    <path d="m21 15-5-5L5 21" />
+                  </svg>
+                </div>
+              </div>
+              <div class="kpi-bottom">
+                <p class="kpi-grad-num" id="kpi-gallery-num">0</p>
+                <p class="kpi-grad-label" id="kpi-gallery-sub">Fotos na galeria</p>
+              </div>
+            </article>
+
+            <article class="kpi-grad-card is-blue" data-goto="settings" role="button" tabindex="0">
+              <div class="kpi-top-row">
+                <div class="kpi-grad-icon" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                    <circle cx="9" cy="7" r="4" />
+                    <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                  </svg>
+                </div>
+              </div>
+              <div class="kpi-bottom">
+                <p class="kpi-grad-num" id="kpi-staff-num">0</p>
+                <p class="kpi-grad-label" id="kpi-staff-sub">Equipa ativa</p>
+              </div>
+            </article>
+          </div>
+
+          <div class="overview-grid">
+            <div class="ov-main">
+              <!-- Pending Requests / Recent Messages -->
+              <article class="db-card">
+                <div class="db-card-head">
+                  <h2>Mensagens e pedidos recentes</h2>
+                  <button type="button" class="db-card-link" data-goto="notifications">Ver todas →</button>
+                </div>
+                <div class="db-table-wrap">
+                  <table class="db-table">
+                    <thead>
+                      <tr>
+                        <th>Origem</th>
+                        <th>Assunto / Serviço</th>
+                        <th>Estado</th>
+                        <th>Data</th>
+                      </tr>
+                    </thead>
+                    <tbody id="ov-messages-body"></tbody>
+                  </table>
+                </div>
+              </article>
+
+              <!-- Bottom Row: Recent Items + Blue Company Announcement Card -->
+              <div class="ov-bottom-row">
+                <article class="db-card">
+                  <div class="db-card-head">
+                    <h2>Registos recentes</h2>
+                    <button type="button" class="db-card-link" data-goto="services">Gerir →</button>
+                  </div>
+                  <div class="db-table-wrap">
+                    <table class="db-table">
+                      <thead>
+                        <tr>
+                          <th>Item</th>
+                          <th>Secção</th>
+                          <th>Estado</th>
+                        </tr>
+                      </thead>
+                      <tbody id="ov-docs-body"></tbody>
+                    </table>
+                  </div>
+                </article>
+
+                <article class="news-card-blue">
+                  <div>
+                    <h2>Avisos da Empresa</h2>
+                    <div class="news-item-box">
+                      <h3 id="ov-announcement-title">Operação GSTech ativa</h3>
+                      <p id="ov-announcement-body">Publique novos serviços manualmente, organize fotos por ano na Galeria e acompanhe todos os pedidos enviados pelo site em tempo real.</p>
+                    </div>
+                  </div>
+                  <div class="news-card-foot">
+                    <button type="button" class="btn-glass-light" data-goto="settings">Editar aviso</button>
+                  </div>
+                </article>
+              </div>
+            </div>
+
+            <!-- Right Sidebar Column inside Overview -->
+            <div class="ov-side">
+              <article class="profile-card">
+                <h2>Perfil</h2>
+                <div class="profile-ring-wrap">
+                  <div class="profile-ring-inner" id="ov-profile-avatar">GS</div>
+                </div>
+                <p class="profile-name" id="ov-profile-name">Controlador Geral</p>
+                <p class="profile-role" id="ov-profile-role">Owner · GSTech</p>
+                <button type="button" class="btn btn-outline btn-sm" data-goto="settings">Configurações</button>
+              </article>
+
+              <article class="db-card">
+                <div class="db-card-head">
+                  <h2>Atividades recentes</h2>
+                </div>
+                <div class="activity-list" id="ov-activities"></div>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. SERVIÇOS -->
+        <section class="db-view" id="view-services" aria-label="Gestão de Serviços">
+          <div class="view-head">
+            <div>
+              <h1>Serviços</h1>
+              <p>Publique cada serviço manualmente. Tudo o que estiver como <strong>Publicado</strong> aparece automaticamente em <code>/servicos</code>.</p>
+            </div>
+            <div class="view-actions">
+              <button type="button" class="btn btn-outline" id="seed-services-btn">Importar catálogo atual</button>
+              <button type="button" class="btn btn-primary" id="new-service-btn">+ Novo Serviço</button>
+            </div>
+          </div>
+
+          <div class="form-panel" id="service-form-panel" hidden>
+            <div class="db-card-head">
+              <h2 id="service-form-title">Publicar novo serviço</h2>
+              <button type="button" class="db-card-link" id="cancel-service-btn">Fechar</button>
+            </div>
+            <form class="form-grid" id="service-form" novalidate>
+              <input type="hidden" id="svc-id" />
+              <div class="form-group">
+                <label for="svc-number">Número / Ordem *</label>
+                <input class="form-control" id="svc-number" type="text" placeholder="Ex.: 01" maxlength="10" required />
+              </div>
+              <div class="form-group">
+                <label for="svc-category">Categoria *</label>
+                <select class="form-control" id="svc-category" required>
+                  <option value="Software">Software</option>
+                  <option value="Vendas & Instal">Vendas &amp; Instal</option>
+                  <option value="Marketing">Marketing</option>
+                  <option value="Manutenção">Manutenção</option>
+                  <option value="Consultoria">Consultoria</option>
+                  <option value="Infraestrutura">Infraestrutura</option>
+                  <option value="Segurança">Segurança</option>
+                  <option value="Formação">Formação</option>
+                </select>
+              </div>
+              <div class="form-group is-full">
+                <label for="svc-title">Título do serviço *</label>
+                <input class="form-control" id="svc-title" type="text" placeholder="Ex.: Desenvolvimento de Software e Plataformas Web" maxlength="140" required />
+              </div>
+              <div class="form-group">
+                <label for="svc-timeline">Prazo estimado</label>
+                <input class="form-control" id="svc-timeline" type="text" placeholder="Ex.: 2 a 4 semanas" maxlength="80" />
+              </div>
+              <div class="form-group">
+                <label for="svc-price">Valor indicativo / Modelo</label>
+                <input class="form-control" id="svc-price" type="text" placeholder="Ex.: Sob orçamento ou A partir de 149€/mês" maxlength="80" />
+              </div>
+              <div class="form-group is-full">
+                <label for="svc-short">Resumo curto (aparece nos cartões) *</label>
+                <textarea class="form-control" id="svc-short" placeholder="Explicação objetiva do serviço em 1 a 2 frases..." maxlength="400" required></textarea>
+              </div>
+              <div class="form-group is-full">
+                <label for="svc-full">Descrição completa (aparece no detalhe) *</label>
+                <textarea class="form-control" id="svc-full" placeholder="Detalhes completos, metodologia, benefícios e garantias..." maxlength="3000" required></textarea>
+              </div>
+              <div class="form-group is-full">
+                <label for="svc-deliverables">Entregáveis / O que está incluído (1 item por linha, máx. 20) *</label>
+                <textarea class="form-control" id="svc-deliverables" placeholder="Sistemas web sob medida&#10;Documentação técnica&#10;Formação da equipa&#10;Suporte pós-entrega" required></textarea>
+              </div>
+              <div class="form-group">
+                <label for="svc-image">Imagem de capa (URL ou carregue um ficheiro)</label>
+                <input class="form-control" id="svc-image" type="text" placeholder="/images/service-software.jpg ou https://..." maxlength="500" />
+              </div>
+              <div class="form-group">
+                <label for="svc-image-file">Carregar imagem do computador (JPG/PNG/WEBP, máx. 4 MB)</label>
+                <div class="upload-row">
+                  <input class="form-control" id="svc-image-file" type="file" accept="image/jpeg,image/png,image/webp" />
+                  <img class="upload-preview" id="svc-preview" alt="Pré-visualização" hidden />
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="svc-image-alt">Texto alternativo da imagem</label>
+                <input class="form-control" id="svc-image-alt" type="text" placeholder="Descrição curta da fotografia" maxlength="200" />
+              </div>
+              <div class="form-group">
+                <label for="svc-status">Estado de publicação *</label>
+                <select class="form-control" id="svc-status" required>
+                  <option value="Publicado">Publicado (visível no site)</option>
+                  <option value="Rascunho">Rascunho (apenas no painel)</option>
+                </select>
+              </div>
+              <div class="form-group is-full">
+                <label class="check-row">
+                  <input type="checkbox" id="svc-wide" />
+                  <span>Destacar como cartão largo na página inicial</span>
+                </label>
+              </div>
+              <div class="form-actions">
+                <button type="button" class="btn btn-outline" id="svc-reset-btn">Cancelar</button>
+                <button type="submit" class="btn btn-primary" id="svc-save-btn">Guardar Serviço</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="filter-row">
+            <div class="filter-tabs" id="svc-filter-tabs"></div>
+            <input class="search-input" id="svc-search" type="search" placeholder="Pesquisar serviço..." />
+          </div>
+          <div class="cards-grid-3" id="services-list"></div>
+        </section>
+
+        <!-- 3. GALERIA -->
+        <section class="db-view" id="view-gallery" aria-label="Gestão de Galeria">
+          <div class="view-head">
+            <div>
+              <h1>Galeria</h1>
+              <p>Registe fotos por ano, data de publicação, tipo de evento e informações completas para a página <code>/galerias</code>.</p>
+            </div>
+            <div class="view-actions">
+              <button type="button" class="btn btn-outline" id="seed-gallery-btn">Importar galeria atual</button>
+              <button type="button" class="btn btn-primary" id="new-gallery-btn">+ Nova Foto / Evento</button>
+            </div>
+          </div>
+
+          <div class="form-panel" id="gallery-form-panel" hidden>
+            <div class="db-card-head">
+              <h2 id="gallery-form-title">Publicar foto na galeria</h2>
+              <button type="button" class="db-card-link" id="cancel-gallery-btn">Fechar</button>
+            </div>
+            <form class="form-grid" id="gallery-form" novalidate>
+              <input type="hidden" id="gal-id" />
+              <div class="form-group">
+                <label for="gal-year">Ano *</label>
+                <input class="form-control" id="gal-year" type="text" list="gal-year-options" placeholder="Ex.: 2026" maxlength="4" pattern="[0-9]{4}" required />
+                <datalist id="gal-year-options">
+                  <option value="2027"></option>
+                  <option value="2026"></option>
+                  <option value="2025"></option>
+                  <option value="2024"></option>
+                  <option value="2023"></option>
+                </datalist>
+              </div>
+              <div class="form-group">
+                <label for="gal-date">Data de publicação *</label>
+                <input class="form-control" id="gal-date" type="date" required />
+              </div>
+              <div class="form-group is-full">
+                <label for="gal-title">Título do evento / foto *</label>
+                <input class="form-control" id="gal-title" type="text" placeholder="Ex.: Entrega de Rede Estruturada em Bissau" maxlength="140" required />
+              </div>
+              <div class="form-group">
+                <label for="gal-event-type">Tipo / Categoria *</label>
+                <select class="form-control" id="gal-event-type" required>
+                  <option value="Evento">Evento</option>
+                  <option value="Projeto Entregue">Projeto Entregue</option>
+                  <option value="Equipa">Equipa</option>
+                  <option value="Infraestrutura">Infraestrutura</option>
+                  <option value="Formação">Formação</option>
+                  <option value="Institucional">Institucional</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="gal-location">Localização *</label>
+                <input class="form-control" id="gal-location" type="text" placeholder="Ex.: Bissau, Guiné-Bissau" maxlength="120" required />
+              </div>
+              <div class="form-group is-full">
+                <label for="gal-desc">Descrição / Informações do evento *</label>
+                <textarea class="form-control" id="gal-desc" placeholder="Conte o que aconteceu neste registo, parceiros envolvidos ou resultados..." maxlength="2000" required></textarea>
+              </div>
+              <div class="form-group">
+                <label for="gal-image">Fotografia (URL ou carregue um ficheiro) *</label>
+                <input class="form-control" id="gal-image" type="text" placeholder="/images/hero-office.jpg ou https://..." maxlength="500" required />
+              </div>
+              <div class="form-group">
+                <label for="gal-image-file">Carregar foto do computador (JPG/PNG/WEBP, máx. 4 MB)</label>
+                <div class="upload-row">
+                  <input class="form-control" id="gal-image-file" type="file" accept="image/jpeg,image/png,image/webp" />
+                  <img class="upload-preview" id="gal-preview" alt="Pré-visualização" hidden />
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="gal-alt">Texto alternativo</label>
+                <input class="form-control" id="gal-alt" type="text" placeholder="Legenda acessível da imagem" maxlength="200" />
+              </div>
+              <div class="form-group">
+                <label for="gal-status">Estado *</label>
+                <select class="form-control" id="gal-status" required>
+                  <option value="Publicado">Publicado (visível na galeria)</option>
+                  <option value="Rascunho">Rascunho (apenas no painel)</option>
+                </select>
+              </div>
+              <div class="form-actions">
+                <button type="button" class="btn btn-outline" id="gal-reset-btn">Cancelar</button>
+                <button type="submit" class="btn btn-primary" id="gal-save-btn">Guardar Foto</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="filter-row">
+            <div class="filter-tabs" id="gal-filter-tabs"></div>
+            <input class="search-input" id="gal-search" type="search" placeholder="Pesquisar evento ou local..." />
+          </div>
+          <div class="cards-grid-3" id="gallery-list"></div>
+        </section>
+
+        <!-- 4. NOTIFICAÇÕES -->
+        <section class="db-view" id="view-notifications" aria-label="Notificações e mensagens">
+          <div class="view-head">
+            <div>
+              <h1>Notificações</h1>
+              <p>Todas as mensagens enviadas pelo site, inscrições de newsletter e avisos internos do sistema.</p>
+            </div>
+            <div class="view-actions">
+              <button type="button" class="btn btn-outline" id="mark-all-read-btn">Marcar todas como lidas</button>
+              <button type="button" class="btn btn-primary" id="new-system-notif-btn">+ Novo Aviso Interno</button>
+            </div>
+          </div>
+
+          <div class="form-panel" id="notif-form-panel" hidden>
+            <div class="db-card-head">
+              <h2>Publicar aviso interno</h2>
+              <button type="button" class="db-card-link" id="cancel-notif-btn">Fechar</button>
+            </div>
+            <form class="form-grid" id="notif-form" novalidate>
+              <div class="form-group is-full">
+                <label for="ntf-title">Assunto do aviso *</label>
+                <input class="form-control" id="ntf-title" type="text" placeholder="Ex.: Reunião geral da equipa sexta-feira às 10h" maxlength="180" required />
+              </div>
+              <div class="form-group is-full">
+                <label for="ntf-message">Mensagem *</label>
+                <textarea class="form-control" id="ntf-message" placeholder="Escreva os detalhes da informação para a equipa..." maxlength="2500" required></textarea>
+              </div>
+              <div class="form-actions">
+                <button type="button" class="btn btn-outline" id="ntf-reset-btn">Cancelar</button>
+                <button type="submit" class="btn btn-primary">Registar Aviso</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="filter-row">
+            <div class="filter-tabs" id="notif-filter-tabs">
+              <button type="button" class="filter-chip is-active" data-nfilter="all">Todas</button>
+              <button type="button" class="filter-chip" data-nfilter="new">Por ler</button>
+              <button type="button" class="filter-chip" data-nfilter="contact">Contactos</button>
+              <button type="button" class="filter-chip" data-nfilter="newsletter">Newsletter</button>
+              <button type="button" class="filter-chip" data-nfilter="system">Sistema</button>
+            </div>
+            <input class="search-input" id="notif-search" type="search" placeholder="Pesquisar remetente ou mensagem..." />
+          </div>
+
+          <div class="db-card">
+            <div class="db-table-wrap">
+              <table class="db-table">
+                <thead>
+                  <tr>
+                    <th>Tipo</th>
+                    <th>Remetente / Título</th>
+                    <th>Serviço / Resumo</th>
+                    <th>Estado</th>
+                    <th>Data</th>
+                    <th>Ações</th>
+                  </tr>
+                </thead>
+                <tbody id="notif-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. CONFIGURAÇÕES -->
+        <section class="db-view" id="view-settings" aria-label="Configurações e Equipa">
+          <div class="view-head">
+            <div>
+              <h1>Configurações</h1>
+              <p>Registe trabalhadores por cargo, altere palavras-passe de forma segura e atualize os dados da GSTech.</p>
+            </div>
+            <div class="view-actions">
+              <button type="button" class="btn btn-primary" id="new-staff-btn">+ Registar Trabalhador</button>
+            </div>
+          </div>
+
+          <div class="filter-row">
+            <div class="filter-tabs" id="settings-tabs">
+              <button type="button" class="filter-chip is-active" data-stab="staff">Equipa &amp; Cargos</button>
+              <button type="button" class="filter-chip" data-stab="passwords">Mudar Palavra-passe</button>
+              <button type="button" class="filter-chip" data-stab="company">Dados da Empresa</button>
+            </div>
+          </div>
+
+          <!-- Sub-tab: Staff & Roles -->
+          <div id="stab-staff">
+            <div class="role-grid">
+              <div class="role-card">
+                <h3>Controlador Geral</h3>
+                <p>Acesso total: cria trabalhadores, gere serviços, galeria, notificações, palavras-passe e definições.</p>
+              </div>
+              <div class="role-card">
+                <h3>Designer</h3>
+                <p>Organiza fotos por ano, eventos e material visual da Galeria e acompanha a apresentação de Serviços.</p>
+              </div>
+              <div class="role-card">
+                <h3>IT</h3>
+                <p>Apoia a gestão técnica dos Serviços de software, redes, segurança e manutenção do portal.</p>
+              </div>
+              <div class="role-card">
+                <h3>Técnicos</h3>
+                <p>Consulta ordens de serviço, especificações técnicas, entregas e avisos operacionais.</p>
+              </div>
+              <div class="role-card">
+                <h3>Secretaria</h3>
+                <p>Recebe notificações de clientes, organiza respostas de contactos e apoia a agenda institucional.</p>
+              </div>
+              <div class="role-card">
+                <h3>Tesouraria</h3>
+                <p>Acompanha pedidos de orçamento, planos solicitados e indicadores gerais da operação.</p>
+              </div>
+            </div>
+
+            <div class="form-panel" id="staff-form-panel" hidden>
+              <div class="db-card-head">
+                <h2 id="staff-form-title">Registar novo trabalhador</h2>
+                <button type="button" class="db-card-link" id="cancel-staff-btn">Fechar</button>
+              </div>
+              <form class="form-grid" id="staff-form" novalidate>
+                <input type="hidden" id="stf-id" />
+                <div class="form-group">
+                  <label for="stf-name">Nome completo *</label>
+                  <input class="form-control" id="stf-name" type="text" placeholder="Ex.: Carlos Mendes" maxlength="120" required />
+                </div>
+                <div class="form-group">
+                  <label for="stf-email">E-mail profissional *</label>
+                  <input class="form-control" id="stf-email" type="email" placeholder="nome@gstech.com" maxlength="160" required />
+                </div>
+                <div class="form-group">
+                  <label for="stf-phone">Telemóvel / WhatsApp</label>
+                  <input class="form-control" id="stf-phone" type="tel" placeholder="+245 9XX XXX XXX" maxlength="40" />
+                </div>
+                <div class="form-group">
+                  <label for="stf-role">Cargo *</label>
+                  <select class="form-control" id="stf-role" required>
+                    <option value="Controlador Geral">Controlador Geral</option>
+                    <option value="Designer">Designer</option>
+                    <option value="IT">IT</option>
+                    <option value="Técnicos">Técnicos</option>
+                    <option value="Secretaria">Secretaria</option>
+                    <option value="Tesouraria">Tesouraria</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="stf-status">Estado *</label>
+                  <select class="form-control" id="stf-status" required>
+                    <option value="Ativo">Ativo</option>
+                    <option value="Inativo">Inativo</option>
+                  </select>
+                </div>
+                <div class="form-group" id="stf-pw-group">
+                  <label for="stf-password">Palavra-passe inicial (mín. 6 caracteres, encriptada)</label>
+                  <input class="form-control" id="stf-password" type="password" placeholder="Definir palavra-passe segura" minlength="6" maxlength="128" autocomplete="new-password" />
+                </div>
+                <div class="form-group is-full">
+                  <label for="stf-notes">Notas / Especialidade</label>
+                  <textarea class="form-control" id="stf-notes" placeholder="Ex.: Responsável por redes estruturadas e CCTV em Bissau..." maxlength="600"></textarea>
+                </div>
+                <div class="form-actions">
+                  <button type="button" class="btn btn-outline" id="stf-reset-btn">Cancelar</button>
+                  <button type="submit" class="btn btn-primary" id="stf-save-btn">Guardar Trabalhador</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="db-card">
+              <div class="db-card-head">
+                <h2>Equipa registada</h2>
+              </div>
+              <div class="db-table-wrap">
+                <table class="db-table">
+                  <thead>
+                    <tr>
+                      <th>Nome</th>
+                      <th>E-mail</th>
+                      <th>Cargo</th>
+                      <th>Telefone</th>
+                      <th>Estado</th>
+                      <th>Ações</th>
+                    </tr>
+                  </thead>
+                  <tbody id="staff-table-body"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sub-tab: Change Password -->
+          <div id="stab-passwords" hidden>
+            <div class="form-panel">
+              <div class="db-card-head">
+                <h2>Alterar palavra-passe de um trabalhador</h2>
+              </div>
+              <p style="margin:0 0 1.15rem;font-size:0.84rem;color:var(--db-text-secondary);">
+                As palavras-passe são encriptadas no servidor com <code>scrypt</code> + sal aleatório e guardadas isoladamente. Nunca ficam visíveis em texto simples.
+              </p>
+              <form class="form-grid" id="password-form" novalidate>
+                <div class="form-group is-full">
+                  <label for="pw-staff-id">Selecionar trabalhador *</label>
+                  <select class="form-control" id="pw-staff-id" required></select>
+                </div>
+                <div class="form-group">
+                  <label for="pw-new">Nova palavra-passe *</label>
+                  <input class="form-control" id="pw-new" type="password" placeholder="Mínimo 6 caracteres" minlength="6" maxlength="128" autocomplete="new-password" required />
+                </div>
+                <div class="form-group">
+                  <label for="pw-confirm">Confirmar nova palavra-passe *</label>
+                  <input class="form-control" id="pw-confirm" type="password" placeholder="Repita a nova palavra-passe" minlength="6" maxlength="128" autocomplete="new-password" required />
+                </div>
+                <div class="form-actions">
+                  <button type="submit" class="btn btn-primary">Atualizar Palavra-passe</button>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          <!-- Sub-tab: Company Settings -->
+          <div id="stab-company" hidden>
+            <div class="form-panel">
+              <div class="db-card-head">
+                <h2>Dados da Empresa e Aviso do Overview</h2>
+              </div>
+              <form class="form-grid" id="company-form" novalidate>
+                <div class="form-group">
+                  <label for="cmp-name">Nome da empresa *</label>
+                  <input class="form-control" id="cmp-name" type="text" maxlength="100" required />
+                </div>
+                <div class="form-group">
+                  <label for="cmp-email">E-mail comercial</label>
+                  <input class="form-control" id="cmp-email" type="email" maxlength="160" />
+                </div>
+                <div class="form-group">
+                  <label for="cmp-phone1">Telefone principal</label>
+                  <input class="form-control" id="cmp-phone1" type="text" maxlength="40" />
+                </div>
+                <div class="form-group">
+                  <label for="cmp-phone2">WhatsApp comercial</label>
+                  <input class="form-control" id="cmp-phone2" type="text" maxlength="40" />
+                </div>
+                <div class="form-group">
+                  <label for="cmp-location">Cidade / País</label>
+                  <input class="form-control" id="cmp-location" type="text" maxlength="120" />
+                </div>
+                <div class="form-group">
+                  <label for="cmp-hours">Horário de atendimento</label>
+                  <input class="form-control" id="cmp-hours" type="text" maxlength="120" />
+                </div>
+                <div class="form-group is-full">
+                  <label for="cmp-address">Morada completa</label>
+                  <input class="form-control" id="cmp-address" type="text" maxlength="200" />
+                </div>
+                <div class="form-group is-full">
+                  <label for="cmp-tagline">Descrição / Slogan</label>
+                  <input class="form-control" id="cmp-tagline" type="text" maxlength="240" />
+                </div>
+                <div class="form-group is-full">
+                  <label for="cmp-ann-title">Título do aviso no Overview</label>
+                  <input class="form-control" id="cmp-ann-title" type="text" placeholder="Ex.: Novos projetos de 2026" maxlength="160" />
+                </div>
+                <div class="form-group is-full">
+                  <label for="cmp-ann-body">Texto do aviso no Overview</label>
+                  <textarea class="form-control" id="cmp-ann-body" placeholder="Escreva o aviso destacado no cartão azul do Overview..." maxlength="600"></textarea>
+                </div>
+                <div class="form-actions">
+                  <button type="submit" class="btn btn-primary">Guardar Definições</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Generic Detail Modal -->
+  <div class="db-modal-backdrop" id="db-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="db-modal-title">
+    <div class="db-modal">
+      <div class="db-modal-head">
+        <h3 id="db-modal-title">Detalhe</h3>
+        <button type="button" class="btn btn-outline btn-sm" id="db-modal-close">Fechar</button>
+      </div>
+      <div class="db-modal-body" id="db-modal-body"></div>
+      <div class="db-modal-foot" id="db-modal-foot"></div>
+    </div>
+  </div>
+
+  <div class="db-toast" id="db-toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="/js/dashboard.js"></script>
+</body>
+</html>

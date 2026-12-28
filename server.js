@@ -1,27 +1,120 @@
 'use strict';
 
 const express = require('express');
+const crypto = require('crypto');
+const fs = require('fs');
 const path = require('path');
 const { validateContact, saveContact, saveNewsletter } = require('./src/store');
+const {
+  getFirebaseConfig,
+  requireOwnerAuth,
+  hashPassword,
+  verifyPasswordHash,
+} = require('./src/auth');
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = '0.0.0.0';
 const PUBLIC_DIR = path.join(__dirname, 'public');
+const UPLOAD_DIR = path.join(PUBLIC_DIR, 'uploads');
 
-// Security headers & JSON body parsing
+// Ensure upload directory exists
+fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+
+// Security headers
 app.disable('x-powered-by');
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   next();
 });
+
+// Larger body parser solely for authenticated image uploads
+app.post('/api/uploads', express.json({ limit: '6mb' }), requireOwnerAuth, (req, res) => {
+  const dataUrl = req.body && typeof req.body.dataUrl === 'string' ? req.body.dataUrl : '';
+  const match = dataUrl.match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/);
+  if (!match) {
+    return res.status(400).json({ ok: false, error: 'Envie apenas imagens JPG, PNG ou WEBP válidas.' });
+  }
+
+  const mime = match[1];
+  const base64Body = match[2];
+  let buffer;
+  try {
+    buffer = Buffer.from(base64Body, 'base64');
+  } catch {
+    return res.status(400).json({ ok: false, error: 'Não foi possível ler o ficheiro enviado.' });
+  }
+
+  if (buffer.length < 32 || buffer.length > 4 * 1024 * 1024) {
+    return res.status(400).json({ ok: false, error: 'A imagem deve ter no máximo 4 MB.' });
+  }
+
+  // Validate real magic bytes to prevent disguised uploads
+  const isJpeg = buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  const isPng = buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47;
+  const isWebp =
+    buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    buffer.subarray(8, 12).toString('ascii') === 'WEBP';
+
+  let ext = '';
+  if (mime === 'image/jpeg' && isJpeg) ext = '.jpg';
+  else if (mime === 'image/png' && isPng) ext = '.png';
+  else if (mime === 'image/webp' && isWebp) ext = '.webp';
+  else {
+    return res.status(400).json({ ok: false, error: 'Formato de imagem inválido ou corrompido.' });
+  }
+
+  const safeName = `${crypto.randomUUID()}${ext}`;
+  const targetPath = path.resolve(UPLOAD_DIR, safeName);
+  if (!targetPath.startsWith(UPLOAD_DIR + path.sep)) {
+    return res.status(400).json({ ok: false, error: 'Caminho de ficheiro inválido.' });
+  }
+
+  try {
+    fs.writeFileSync(targetPath, buffer);
+    return res.status(201).json({ ok: true, url: `/uploads/${safeName}` });
+  } catch {
+    return res.status(500).json({ ok: false, error: 'Não foi possível guardar a imagem no servidor.' });
+  }
+});
+
+// Compact JSON body parser for all other API routes
 app.use(express.json({ limit: '32kb' }));
+
+// Public Firebase Web Config (safe client keys only)
+app.get('/firebase-applet-config.json', (req, res) => {
+  const cfg = getFirebaseConfig();
+  if (!cfg) {
+    return res.status(503).json({ ok: false, error: 'Configuração da base de dados indisponível.' });
+  }
+  return res.json(cfg);
+});
 
 // API Routes
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', service: 'GSTech' });
+});
+
+app.post('/api/staff/hash-password', requireOwnerAuth, (req, res) => {
+  const password = req.body && typeof req.body.password === 'string' ? req.body.password : '';
+  if (password.length < 6 || password.length > 128) {
+    return res.status(400).json({
+      ok: false,
+      error: 'A palavra-passe deve ter entre 6 e 128 caracteres.',
+    });
+  }
+  const passwordHash = hashPassword(password);
+  return res.status(200).json({ ok: true, passwordHash });
+});
+
+app.post('/api/staff/verify-password', requireOwnerAuth, (req, res) => {
+  const password = req.body && typeof req.body.password === 'string' ? req.body.password : '';
+  const storedHash = req.body && typeof req.body.passwordHash === 'string' ? req.body.passwordHash : '';
+  if (!password || !storedHash) {
+    return res.status(400).json({ ok: false, error: 'Dados incompletos para verificação.' });
+  }
+  return res.status(200).json({ ok: true, match: verifyPasswordHash(password, storedHash) });
 });
 
 app.post('/api/contact', (req, res) => {
@@ -65,6 +158,8 @@ const legacyRedirects = {
   '/blog': '/galerias',
   '/faq.html': '/faq',
   '/contact.html': '/contato',
+  '/entrar': '/login',
+  '/painel': '/dashboard',
 };
 
 Object.entries(legacyRedirects).forEach(([from, to]) => {
@@ -81,6 +176,8 @@ const pageRoutes = {
   '/galerias': 'galerias.html',
   '/faq': 'faq.html',
   '/contato': 'contato.html',
+  '/login': 'login.html',
+  '/dashboard': 'dashboard.html',
 };
 
 Object.entries(pageRoutes).forEach(([route, file]) => {
@@ -89,16 +186,19 @@ Object.entries(pageRoutes).forEach(([route, file]) => {
   });
 });
 
-// Public Static Assets (CSS, JS, Images)
+// Public Static Assets (CSS, JS, Images, Uploads)
 app.use(express.static(PUBLIC_DIR, {
   extensions: ['html'],
   dotfiles: 'ignore',
 }));
 
-// Error handler for malformed JSON
+// Error handler for malformed JSON / oversized payload
 app.use((err, req, res, next) => {
   if (err && err.type === 'entity.parse.failed') {
     return res.status(400).json({ ok: false, error: 'Formato de dados inválido.' });
+  }
+  if (err && err.type === 'entity.too.large') {
+    return res.status(413).json({ ok: false, error: 'O ficheiro enviado excede o tamanho permitido (máx. 4 MB).' });
   }
   return next(err);
 });

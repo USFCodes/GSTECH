@@ -145,14 +145,29 @@ body[data-page="servicos"] .process-step h3 {
   color: #003b8b;
 }
 
-/* PROJETOS — divisórias suaves em azul */
+/* PROJETOS — cartões separados com espaçamento amplo (alinhado ao catálogo de Serviços) */
+body[data-page="projetos"] #projects-grid,
 body[data-page="projetos"] .grid-3 {
-  background: rgba(0, 59, 139, 0.14);
-  border-color: rgba(0, 59, 139, 0.14);
+  gap: 1.25rem;
+  background: transparent;
+  border: 0;
+}
+
+body[data-page="projetos"] .case-card {
+  background: #ffffff;
+  border: 1px solid rgba(0, 59, 139, 0.14);
+  transition:
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 180ms ease,
+    background-color 180ms ease;
 }
 
 body[data-page="projetos"] .case-card:hover {
-  background: #eef4fc;
+  background: #ffffff;
+  border-color: rgba(0, 59, 139, 0.32);
+  transform: translateY(-2px);
+  box-shadow: 0 14px 30px rgba(0, 36, 92, 0.1);
 }
 
 body[data-page="projetos"] .case-card-footer {
@@ -160,10 +175,416 @@ body[data-page="projetos"] .case-card-footer {
   color: #003b8b;
 }
 
-/* PLANOS — cartão destaque em azul corporativo #07244d (sem preto) */
+@media (max-width: 959px) {
+  body[data-page="projetos"] #projects-grid,
+  body[data-page="projetos"] .grid-3 {
+    gap: 1rem;
+  }
+}
+
+/* PLANOS — dropdown de serviço à esquerda, Mensal/Anual à direita e cartão destaque #07244d */
+body[data-page="planos"] .pricing-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 2.25rem;
+}
+
+body[data-page="planos"] .pricing-select-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-width: 220px;
+}
+
+body[data-page="planos"] .pricing-service-select {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  min-height: 44px;
+  padding: 0.6rem 2.75rem 0.6rem 1.25rem;
+  border-radius: 999px;
+  border: 1px solid rgba(0, 59, 139, 0.28);
+  background-color: #ffffff;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 20 20' fill='none' stroke='%23003b8b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5.5 7.75 4.5 4.5 4.5-4.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 1rem center;
+  background-size: 16px 16px;
+  color: #07244d;
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast) var(--ease-out);
+}
+
+body[data-page="planos"] .pricing-service-select:hover {
+  border-color: #003b8b;
+}
+
+body[data-page="planos"] .pricing-service-select:focus-visible {
+  outline: none;
+  border-color: #003b8b;
+  box-shadow: 0 0 0 3px rgba(0, 59, 139, 0.16);
+}
+
+/* Master-detail workspace: grelha por defeito, lista esquerda + detalhe direita ao selecionar */
+body[data-page="planos"] .pricing-workspace {
+  display: block;
+}
+
+body[data-page="planos"] .pricing-workspace.is-expanded {
+  display: grid;
+  grid-template-columns: 290px minmax(0, 1fr);
+  gap: 1.75rem;
+  align-items: start;
+}
+
+body[data-page="planos"] .pricing-list-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+body[data-page="planos"] .pricing-workspace.is-expanded .pricing-list-col {
+  position: sticky;
+  top: 96px;
+}
+
+body[data-page="planos"] .subservice-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  align-self: flex-start;
+  padding: 0.45rem 0.9rem;
+  border: 1px solid rgba(0, 59, 139, 0.24);
+  border-radius: 999px;
+  background: #ffffff;
+  color: #003b8b;
+  font-family: var(--font-body);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out);
+}
+
+body[data-page="planos"] .subservice-back-btn[hidden] {
+  display: none;
+}
+
+body[data-page="planos"] .subservice-back-btn:hover {
+  background: #f0f6ff;
+  border-color: #003b8b;
+}
+
+/* Estado grelha (nenhum sub-serviço escolhido ainda) */
+body[data-page="planos"] .subservice-picker {
+  display: grid;
+  gap: 1.25rem;
+}
+
+body[data-page="planos"] .subservice-picker.is-grid-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+body[data-page="planos"] .subservice-picker.is-grid-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+body[data-page="planos"] .subservice-card {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  padding: 0;
+  background: #ffffff;
+  border: 1px solid rgba(0, 59, 139, 0.14);
+  border-radius: 10px;
+  overflow: hidden;
+  cursor: pointer;
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
+}
+
+body[data-page="planos"] .subservice-card:hover {
+  border-color: rgba(0, 59, 139, 0.45);
+  transform: translateY(-2px);
+  box-shadow: 0 12px 26px rgba(7, 36, 77, 0.08);
+}
+
+body[data-page="planos"] .subservice-card:focus-visible {
+  outline: none;
+  border-color: #003b8b;
+  box-shadow: 0 0 0 3px rgba(0, 59, 139, 0.2);
+}
+
+body[data-page="planos"] .subservice-card-media {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: #e6eef9;
+}
+
+body[data-page="planos"] .subservice-card-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.4s var(--ease-out);
+}
+
+body[data-page="planos"] .subservice-card:hover .subservice-card-media img {
+  transform: scale(1.04);
+}
+
+body[data-page="planos"] .subservice-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 1.15rem 1.3rem 1.25rem;
+  flex: 1;
+}
+
+body[data-page="planos"] .subservice-card-num {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 500;
+  color: #e05226;
+  letter-spacing: 0.04em;
+}
+
+body[data-page="planos"] .subservice-card-title {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 600;
+  color: #07244d;
+  line-height: 1.25;
+}
+
+body[data-page="planos"] .subservice-card-desc {
+  font-size: 0.9rem;
+  color: #466085;
+  line-height: 1.5;
+}
+
+body[data-page="planos"] .subservice-card-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: auto;
+  padding-top: 0.65rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #003b8b;
+}
+
+body[data-page="planos"] .subservice-card-cta svg {
+  width: 14px;
+  height: 14px;
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+
+body[data-page="planos"] .subservice-card:hover .subservice-card-cta svg {
+  transform: translateX(3px);
+}
+
+/* Estado lista vertical (à esquerda quando um sub-serviço está selecionado) */
+body[data-page="planos"] .subservice-picker.is-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+body[data-page="planos"] .subservice-picker.is-list .subservice-card {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.65rem 0.8rem;
+  border-radius: 8px;
+  border-left: 3px solid transparent;
+}
+
+body[data-page="planos"] .subservice-picker.is-list .subservice-card:hover {
+  transform: translateX(2px);
+  box-shadow: 0 6px 16px rgba(7, 36, 77, 0.06);
+}
+
+body[data-page="planos"] .subservice-picker.is-list .subservice-card.is-active {
+  background: #f0f6ff;
+  border-color: rgba(0, 59, 139, 0.32);
+  border-left-color: #003b8b;
+  box-shadow: 0 8px 20px rgba(0, 59, 139, 0.09);
+}
+
+body[data-page="planos"] .subservice-picker.is-list .subservice-card-media {
+  width: 68px;
+  min-width: 68px;
+  height: 52px;
+  aspect-ratio: auto;
+  border-radius: 6px;
+}
+
+body[data-page="planos"] .subservice-picker.is-list .subservice-card-body {
+  padding: 0;
+  gap: 0.15rem;
+}
+
+body[data-page="planos"] .subservice-picker.is-list .subservice-card-title {
+  font-size: 0.94rem;
+}
+
+body[data-page="planos"] .subservice-picker.is-list .subservice-card-desc,
+body[data-page="planos"] .subservice-picker.is-list .subservice-card-cta {
+  display: none;
+}
+
+/* Painel direito com detalhes + planos em FCFA */
+body[data-page="planos"] .pricing-detail-panel[hidden] {
+  display: none;
+}
+
+body[data-page="planos"] .pricing-detail-panel {
+  min-width: 0;
+  animation: pricingDetailFade 0.28s var(--ease-out);
+}
+
+@keyframes pricingDetailFade {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Sub-service spotlight banner */
+body[data-page="planos"] .subservice-spotlight {
+  display: grid;
+  grid-template-columns: minmax(0, 280px) minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: center;
+  padding: 1.25rem;
+  margin-bottom: 1.25rem;
+  background: #ffffff;
+  border: 1px solid rgba(0, 59, 139, 0.14);
+  border-radius: 10px;
+}
+
+body[data-page="planos"] .subservice-spotlight-media {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #e6eef9;
+}
+
+body[data-page="planos"] .subservice-spotlight-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+body[data-page="planos"] .subservice-spotlight-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  align-items: flex-start;
+}
+
+body[data-page="planos"] .subservice-spotlight-kicker {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #003b8b;
+  margin: 0;
+}
+
+body[data-page="planos"] .subservice-spotlight-copy h2 {
+  font-size: clamp(1.3rem, 2vw, 1.65rem);
+  color: #07244d;
+  margin: 0;
+  line-height: 1.2;
+}
+
+body[data-page="planos"] .subservice-spotlight-copy p {
+  font-size: var(--text-sm);
+  color: #334e75;
+  line-height: 1.55;
+  margin: 0;
+  max-width: 66ch;
+}
+
+body[data-page="planos"] .subservice-spotlight-meta {
+  font-size: 0.84rem;
+  color: #07244d;
+}
+
+body[data-page="planos"] .subservice-spotlight-meta span {
+  font-weight: 600;
+  color: #003b8b;
+}
+
+body[data-page="planos"] .subservice-spotlight-copy .pricing-note-link {
+  margin-left: 0;
+  margin-top: 0.2rem;
+}
+
 body[data-page="planos"] .pricing-grid {
   background: rgba(0, 59, 139, 0.14);
   border-color: rgba(0, 59, 139, 0.14);
+}
+
+/* No painel direito (~900px), 4 planos (Starlink) ficam num 2x2 super legível */
+body[data-page="planos"] .pricing-grid.is-cols-4 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+body[data-page="planos"] .pricing-grid.is-cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+body[data-page="planos"] .pricing-grid.is-cols-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+body[data-page="planos"] .pricing-card {
+  padding: 2rem 1.6rem;
+}
+
+body[data-page="planos"] .pricing-card-tag {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #e05226;
+  margin-bottom: 0.45rem;
+}
+
+body[data-page="planos"] .pricing-card.is-featured .pricing-card-tag {
+  color: #ffb094;
+}
+
+body[data-page="planos"] .pricing-amount-row {
+  flex-wrap: wrap;
+  row-gap: 0.2rem;
+}
+
+body[data-page="planos"] .pricing-amount {
+  font-size: clamp(1.55rem, 2vw, 1.95rem);
+  white-space: nowrap;
+}
+
+body[data-page="planos"] .pricing-amount.is-custom {
+  font-size: clamp(1.35rem, 1.8vw, 1.65rem);
 }
 
 body[data-page="planos"] .pricing-card.is-featured {
@@ -179,6 +600,90 @@ body[data-page="planos"] .pricing-card.is-featured .pricing-features li {
 
 body[data-page="planos"] .pricing-card.is-featured .pricing-divider {
   border-color: rgba(255, 255, 255, 0.16);
+}
+
+body[data-page="planos"] .pricing-note {
+  margin-top: 1.25rem;
+  font-size: var(--text-sm);
+  color: #334e75;
+  text-align: left;
+  line-height: 1.6;
+}
+
+body[data-page="planos"] .pricing-note-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: #003b8b;
+  font-weight: 600;
+  text-decoration: none;
+  margin-left: 0.25rem;
+}
+
+body[data-page="planos"] .pricing-note-link:hover {
+  text-decoration: underline;
+}
+
+body[data-page="planos"] .pricing-note-link svg {
+  width: 14px;
+  height: 14px;
+}
+
+@media (max-width: 1180px) {
+  body[data-page="planos"] .pricing-workspace.is-expanded {
+    grid-template-columns: 250px minmax(0, 1fr);
+    gap: 1.25rem;
+  }
+
+  body[data-page="planos"] .pricing-grid.is-cols-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 959px) {
+  body[data-page="planos"] .pricing-workspace.is-expanded {
+    grid-template-columns: 1fr;
+  }
+
+  body[data-page="planos"] .pricing-workspace.is-expanded .pricing-list-col {
+    position: static;
+  }
+
+  body[data-page="planos"] .subservice-picker.is-grid-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  body[data-page="planos"] .subservice-spotlight {
+    grid-template-columns: 1fr;
+    gap: 1.15rem;
+  }
+
+  body[data-page="planos"] .pricing-grid.is-cols-3,
+  body[data-page="planos"] .pricing-grid.is-cols-4,
+  body[data-page="planos"] .pricing-grid.is-cols-2 {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 639px) {
+  body[data-page="planos"] .pricing-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  body[data-page="planos"] .pricing-select-wrap {
+    width: 100%;
+    min-width: 0;
+  }
+
+  body[data-page="planos"] #billing-toggle {
+    justify-content: flex-start;
+  }
+
+  body[data-page="planos"] .subservice-picker.is-grid-2,
+  body[data-page="planos"] .subservice-picker.is-grid-3 {
+    grid-template-columns: 1fr;
+  }
 }
 
 body[data-page="planos"] .accordion {

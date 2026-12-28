@@ -34,19 +34,28 @@
     <section class="section section-light">
       <div class="container">
         <div class="pricing-toolbar">
+          <div class="pricing-select-wrap">
+            <label for="plan-service-select" class="sr-only">Selecionar serviço</label>
+            <select id="plan-service-select" class="pricing-service-select" aria-label="Selecionar serviço"></select>
+          </div>
           <div class="filter-bar" id="billing-toggle" role="group" aria-label="Selecionar ciclo de faturação"></div>
         </div>
-        <div class="pricing-grid" id="pricing-grid"></div>
-      </div>
-    </section>
 
-    <section class="section section-light-subtle">
-      <div class="container" style="max-width:860px;">
-        <div class="section-header-copy" style="margin-bottom:1.75rem;">
-          <p class="kicker">Dúvidas frequentes</p>
-          <h2>Perguntas sobre contratação e prazos<span class="accent-dot">.</span></h2>
+        <div class="pricing-workspace" id="pricing-workspace">
+          <aside class="pricing-list-col" id="pricing-list-col">
+            <button type="button" class="subservice-back-btn" id="subservice-back-btn" hidden>
+              <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 10H4M9 5l-5 5 5 5"/></svg>
+              <span>Voltar</span>
+            </button>
+            <div class="subservice-picker" id="subservice-picker" role="tablist" aria-label="Selecionar sub-serviço"></div>
+          </aside>
+
+          <div class="pricing-detail-panel" id="pricing-detail-panel" hidden>
+            <div class="subservice-spotlight" id="subservice-spotlight"></div>
+            <div class="pricing-grid" id="pricing-grid"></div>
+            <p class="pricing-note" id="pricing-service-note"></p>
+          </div>
         </div>
-        <div id="faq-list"></div>
       </div>
     </section>
   </main>
