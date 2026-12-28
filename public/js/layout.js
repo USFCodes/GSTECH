@@ -13,6 +13,132 @@ const NAV_ITEMS = [
   { href: '/galerias', key: 'galerias', label: 'Galerias' },
 ];
 
+let publicSiteConfigPromise = null;
+
+export function sanitizePublicHref(raw = '') {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  if (s.startsWith('/') && !s.startsWith('//')) return s;
+  if (/^(mailto:|tel:)/i.test(s)) return s;
+  if (/^https?:/i.test(s)) {
+    try {
+      const parsed = new URL(s);
+      return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed.href : '';
+    } catch {
+      return '';
+    }
+  }
+  return '';
+}
+
+export function fetchPublicSiteConfig() {
+  if (publicSiteConfigPromise) return publicSiteConfigPromise;
+  publicSiteConfigPromise = fetch('/api/public/site-config', {
+    headers: { Accept: 'application/json' },
+  })
+    .then(async (res) => {
+      if (!res.ok) return null;
+      const data = await res.json();
+      return data && data.ok ? data : null;
+    })
+    .catch(() => null);
+  return publicSiteConfigPromise;
+}
+
+function getPreferredWhatsappHref(info, canais) {
+  const list = Array.isArray(canais) ? canais : [];
+  const wa = list.find((c) => c.ativo !== false && String(c.tipo).toLowerCase() === 'whatsapp' && sanitizePublicHref(c.valor));
+  if (wa) return sanitizePublicHref(wa.valor);
+  return sanitizePublicHref(info?.whatsappHref || COMPANY.whatsappHref);
+}
+
+function applyLiveSiteConfigToLayout(config) {
+  if (!config) return;
+  const info = config.info || {};
+  const canais = Array.isArray(config.canais) ? config.canais.filter((c) => c.ativo !== false) : [];
+  const companyName = info.nome_empresa || COMPANY.name;
+  const location = info.location || [info.cidade, info.pais].filter(Boolean).join(', ') || COMPANY.location;
+  const tagline = info.descricao_slogan || COMPANY.tagline;
+  const phonePrimary = info.telefone_principal || COMPANY.phonePrimary;
+  const phonePrimaryHref = sanitizePublicHref(info.phonePrimaryHref || COMPANY.phonePrimaryHref);
+  const phoneSecondary = info.telefone_secundario || COMPANY.phoneSecondary;
+  const phoneSecondaryHref = sanitizePublicHref(info.phoneSecondaryHref || COMPANY.phoneSecondaryHref);
+  const email = info.email_comercial || COMPANY.email;
+  const emailHref = sanitizePublicHref(info.emailHref || COMPANY.emailHref);
+  const waHref = getPreferredWhatsappHref(info, canais);
+
+  const brandAria = document.querySelector('.site-header .brand');
+  if (brandAria) brandAria.setAttribute('aria-label', `${companyName} — Página inicial`);
+
+  const drawerWa = document.querySelector('[data-company-whatsapp]');
+  if (drawerWa && waHref) drawerWa.setAttribute('href', waHref);
+
+  const footerDesc = document.querySelector('[data-company-desc]');
+  if (footerDesc) {
+    footerDesc.textContent = `${tagline}. Atendimento presencial em ${location} e remoto.`;
+  }
+
+  const footerContacts = document.querySelector('[data-company-contacts]');
+  if (footerContacts) {
+    const items = [];
+    if (phonePrimary && phonePrimaryHref) {
+      items.push(`<li><a href="${escapeHTML(phonePrimaryHref)}">${escapeHTML(phonePrimary)}</a></li>`);
+    }
+    if (phoneSecondary && phoneSecondaryHref) {
+      items.push(`<li><a href="${escapeHTML(phoneSecondaryHref)}">${escapeHTML(phoneSecondary)}</a></li>`);
+    }
+    if (email && emailHref) {
+      items.push(`<li><a href="${escapeHTML(emailHref)}">${escapeHTML(email)}</a></li>`);
+    }
+    items.push('<li><a href="/faq">Perguntas Frequentes</a></li>');
+    items.push('<li><a href="/contato">Fale Conosco</a></li>');
+    footerContacts.innerHTML = items.join('');
+  }
+
+  const footerCopy = document.querySelector('[data-company-copyright]');
+  if (footerCopy) {
+    const year = new Date().getFullYear();
+    footerCopy.textContent = `© ${year} ${companyName} · ${location}`;
+  }
+
+  const footerBottomLinks = document.querySelector('[data-company-canais]');
+  if (footerBottomLinks) {
+    const baseLinks = [
+      '<a href="/faq">Ajuda</a>',
+      '<a href="/contato">Suporte</a>',
+    ];
+    const channelLinks = canais
+      .filter((c) => {
+        const t = String(c.tipo || '').toLowerCase();
+        return t !== 'email' && t !== 'telefone';
+      })
+      .map((c) => {
+        const href = sanitizePublicHref(c.valor);
+        if (!href) return '';
+        const isExternal = /^https?:/i.test(href);
+        const relAttr = isExternal ? ' target="_blank" rel="noopener noreferrer"' : '';
+        return `<a href="${escapeHTML(href)}"${relAttr}>${escapeHTML(c.nome || c.tipo)}</a>`;
+      })
+      .filter(Boolean);
+    if (!channelLinks.length && waHref) {
+      channelLinks.push(`<a href="${escapeHTML(waHref)}" target="_blank" rel="noopener noreferrer">WhatsApp</a>`);
+    }
+    footerBottomLinks.innerHTML = [...baseLinks, ...channelLinks].join('');
+  }
+
+  const heroStamp = document.querySelector('.hero-stamp');
+  if (heroStamp && (info.cidade || info.pais)) {
+    const cityEl = heroStamp.querySelector('strong');
+    const countryEl = heroStamp.querySelector('.hero-stamp-block span');
+    if (cityEl && info.cidade) cityEl.textContent = info.cidade;
+    if (countryEl && info.pais) countryEl.textContent = info.pais;
+    heroStamp.setAttribute('aria-label', `Sede em ${location}`);
+  }
+
+  const aboutBrand = document.querySelector('[data-company-about-link]');
+  if (aboutBrand) aboutBrand.textContent = `Sobre a ${companyName}`;
+}
+
 export function mountLayout(activePage) {
   const headerMount = document.getElementById('site-header');
   const footerMount = document.getElementById('site-footer');
@@ -73,7 +199,7 @@ export function mountLayout(activePage) {
         </nav>
         <div class="drawer-footer">
           <a class="btn btn-accent btn-block" href="/contato">Fale Conosco</a>
-          <a class="btn btn-outline-light btn-block" href="${COMPANY.whatsappHref}" target="_blank" rel="noopener noreferrer">WhatsApp Direto</a>
+          <a class="btn btn-outline-light btn-block" data-company-whatsapp href="${COMPANY.whatsappHref}" target="_blank" rel="noopener noreferrer">WhatsApp Direto</a>
         </div>
       </aside>
     `;
@@ -92,7 +218,7 @@ export function mountLayout(activePage) {
                 <span class="brand-logo-wrap"><img class="brand-logo" src="${LOGO_SRC}" alt="Logotipo GSTech" /></span>
                 <span>gstech</span><span class="brand-mark" aria-hidden="true"></span>
               </a>
-              <p class="footer-desc">
+              <p class="footer-desc" data-company-desc>
                 ${escapeHTML(COMPANY.tagline)}. Atendimento presencial em ${escapeHTML(COMPANY.location)} e remoto.
               </p>
             </div>
@@ -102,13 +228,13 @@ export function mountLayout(activePage) {
                 <li><a href="/servicos">Serviços</a></li>
                 <li><a href="/projetos">Projetos Realizados</a></li>
                 <li><a href="/planos">Planos e Preços</a></li>
-                <li><a href="/sobre">Sobre a GSTech</a></li>
+                <li><a href="/sobre" data-company-about-link>Sobre a GSTech</a></li>
                 <li><a href="/galerias">Galerias</a></li>
               </ul>
             </div>
             <div class="footer-col">
               <h4>Contacto</h4>
-              <ul class="footer-links">
+              <ul class="footer-links" data-company-contacts>
                 <li><a href="${COMPANY.phonePrimaryHref}">${escapeHTML(COMPANY.phonePrimary)}</a></li>
                 <li><a href="${COMPANY.phoneSecondaryHref}">${escapeHTML(COMPANY.phoneSecondary)}</a></li>
                 <li><a href="${COMPANY.emailHref}">${escapeHTML(COMPANY.email)}</a></li>
@@ -130,8 +256,8 @@ export function mountLayout(activePage) {
             </div>
           </div>
           <div class="footer-bottom">
-            <span>© ${year} ${escapeHTML(COMPANY.name)} · ${escapeHTML(COMPANY.location)}</span>
-            <div class="footer-bottom-links">
+            <span data-company-copyright>© ${year} ${escapeHTML(COMPANY.name)} · ${escapeHTML(COMPANY.location)}</span>
+            <div class="footer-bottom-links" data-company-canais>
               <a href="/faq">Ajuda</a>
               <a href="/contato">Suporte</a>
               <a href="${COMPANY.whatsappHref}" target="_blank" rel="noopener noreferrer">WhatsApp</a>
@@ -143,6 +269,8 @@ export function mountLayout(activePage) {
 
     bindNewsletterForm();
   }
+
+  fetchPublicSiteConfig().then(applyLiveSiteConfigToLayout);
 }
 
 function mountScrollProgress() {

@@ -3,7 +3,7 @@
 import { COMPANY, GALLERY_PHOTOS, SERVICES } from './data.js';
 
 export const DEMO_SESSION_KEY = 'gstech_demo_session';
-export const DEMO_DATA_KEY = 'gstech_owner_demo_data_v2';
+export const DEMO_DATA_KEY = 'gstech_owner_demo_data_v3';
 
 export function buildInitialDemoData() {
   const now = Date.now();
@@ -94,88 +94,8 @@ export function buildInitialDemoData() {
         createdAt: new Date(now - 48 * 3600000).toISOString(),
       },
     ],
-    staff: [
-      {
-        id: 'stf-braima',
-        name: 'Braima Sani',
-        email: 'admin@gstech.com',
-        phone: '+245 969 196 333',
-        role: 'Controlador Geral',
-        status: 'Ativo',
-        notes: 'Direção Geral & Estratégia GSTech',
-      },
-      {
-        id: 'stf-ines',
-        name: 'Inês Ferreira',
-        email: 'ines.ferreira@gstech.com',
-        phone: '+245 955 236 562',
-        role: 'IT',
-        status: 'Ativo',
-        notes: 'Arquitetura de Software e APIs',
-      },
-      {
-        id: 'stf-idrissa',
-        name: 'Idrissa Camará',
-        email: 'idrissa@gstech.com',
-        phone: '+245 955 310 220',
-        role: 'Técnicos',
-        status: 'Ativo',
-        notes: 'Redes estruturadas, CCTV e servidores',
-      },
-      {
-        id: 'stf-mariama',
-        name: 'Mariama Tavares',
-        email: 'mariama@gstech.com',
-        phone: '+245 966 882 110',
-        role: 'Designer',
-        status: 'Ativo',
-        notes: 'Identidade visual, UI e galeria institucional',
-      },
-      {
-        id: 'stf-fatima',
-        name: 'Fátima Baldé',
-        email: 'secretaria@gstech.com',
-        phone: '+245 955 771 004',
-        role: 'Secretaria',
-        status: 'Ativo',
-        notes: 'Atendimento comercial e gestão de mensagens',
-      },
-      {
-        id: 'stf-paulo',
-        name: 'Paulo Mendes',
-        email: 'tesouraria@gstech.com',
-        phone: '+245 969 405 112',
-        role: 'Tesouraria',
-        status: 'Ativo',
-        notes: 'Faturação, propostas e controlo financeiro',
-      },
-    ],
-    activities: [
-      {
-        id: 'act-1',
-        actorName: 'Braima Sani',
-        actorRole: 'Controlador Geral',
-        action: 'Novo pedido recebido de Grupo Atlântico Distribuição',
-        category: 'notification',
-        createdAt: new Date(now - 25 * 60000).toISOString(),
-      },
-      {
-        id: 'act-2',
-        actorName: 'Mariama Tavares',
-        actorRole: 'Designer',
-        action: 'Galeria 2026 atualizada com fotos de arquitetura',
-        category: 'gallery',
-        createdAt: new Date(now - 3 * 3600000).toISOString(),
-      },
-      {
-        id: 'act-3',
-        actorName: 'Inês Ferreira',
-        actorRole: 'IT',
-        action: 'Serviço Desenvolvimento de Software validado',
-        category: 'service',
-        createdAt: new Date(now - 8 * 3600000).toISOString(),
-      },
-    ],
+    staff: [],
+    activities: [],
     company: {
       ...COMPANY,
       announcementTitle: 'Operação GSTech 2026 em curso',

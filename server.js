@@ -1,5 +1,7 @@
 'use strict';
 
+require('dotenv').config();
+
 const express = require('express');
 const crypto = require('crypto');
 const fs = require('fs');
@@ -11,8 +13,15 @@ const {
   hashPassword,
   verifyPasswordHash,
 } = require('./src/auth');
+const { ensureSchema, isDatabaseConfigured } = require('./src/db');
+const { registerPgAuthRoutes, getPgUserFromRequest, verifyRequestOrigin } = require('./src/auth-pg');
+const { registerAdminRoutes } = require('./src/admin-routes');
+const { registerServicosRoutes } = require('./src/servicos-routes');
+const { isR2Configured, uploadImageBuffer } = require('./src/r2');
+const { compressImageToMax100KB } = require('./src/image-upload');
 
 const app = express();
+app.set('trust proxy', 1);
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = '0.0.0.0';
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -29,9 +38,27 @@ app.use((req, res, next) => {
   next();
 });
 
-// Larger body parser solely for authenticated image uploads
-app.post('/api/uploads', express.json({ limit: '6mb' }), requireOwnerAuth, (req, res) => {
+// Accept authenticated PostgreSQL staff session OR Firebase Owner token for uploads
+async function requireUploadAuth(req, res, next) {
+  try {
+    const pgUser = await getPgUserFromRequest(req);
+    if (pgUser && pgUser.cargo && pgUser.cargo.nivel_acesso >= 40) {
+      if (!verifyRequestOrigin(req)) {
+        return res.status(403).json({ ok: false, error: 'Origem da requisição não permitida.' });
+      }
+      req.pgUser = pgUser;
+      return next();
+    }
+  } catch {
+    // Fall through to Firebase owner check
+  }
+  return requireOwnerAuth(req, res, next);
+}
+
+// Larger body parser solely for authenticated image uploads (Cloudflare R2 with safe local fallback)
+app.post('/api/uploads', express.json({ limit: '6mb' }), requireUploadAuth, async (req, res) => {
   const dataUrl = req.body && typeof req.body.dataUrl === 'string' ? req.body.dataUrl : '';
+  const folder = req.body && typeof req.body.folder === 'string' ? req.body.folder : 'uploads';
   const match = dataUrl.match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/);
   if (!match) {
     return res.status(400).json({ ok: false, error: 'Envie apenas imagens JPG, PNG ou WEBP válidas.' });
@@ -65,15 +92,51 @@ app.post('/api/uploads', express.json({ limit: '6mb' }), requireOwnerAuth, (req,
     return res.status(400).json({ ok: false, error: 'Formato de imagem inválido ou corrompido.' });
   }
 
-  const safeName = `${crypto.randomUUID()}${ext}`;
+  let compressed;
+  try {
+    compressed = await compressImageToMax100KB(buffer);
+  } catch (imgErr) {
+    return res.status(imgErr.statusCode || 400).json({
+      ok: false,
+      error: imgErr.message || 'Não foi possível comprimir a imagem para até 100 KB.',
+    });
+  }
+
+  if (isR2Configured()) {
+    try {
+      const uploaded = await uploadImageBuffer({
+        buffer: compressed.buffer,
+        mime: compressed.mime,
+        ext: compressed.ext,
+        folder,
+      });
+      return res.status(201).json({
+        ok: true,
+        url: uploaded.url,
+        key: uploaded.key,
+        bytes: compressed.bytes,
+        storage: 'r2',
+      });
+    } catch (err) {
+      console.error('[r2] Upload failed:', err.message);
+      return res.status(502).json({ ok: false, error: 'Não foi possível enviar a imagem para o Cloudflare R2.' });
+    }
+  }
+
+  const safeName = `${crypto.randomUUID()}${compressed.ext}`;
   const targetPath = path.resolve(UPLOAD_DIR, safeName);
   if (!targetPath.startsWith(UPLOAD_DIR + path.sep)) {
     return res.status(400).json({ ok: false, error: 'Caminho de ficheiro inválido.' });
   }
 
   try {
-    fs.writeFileSync(targetPath, buffer);
-    return res.status(201).json({ ok: true, url: `/uploads/${safeName}` });
+    fs.writeFileSync(targetPath, compressed.buffer);
+    return res.status(201).json({
+      ok: true,
+      url: `/uploads/${safeName}`,
+      bytes: compressed.bytes,
+      storage: 'local',
+    });
   } catch {
     return res.status(500).json({ ok: false, error: 'Não foi possível guardar a imagem no servidor.' });
   }
@@ -96,12 +159,16 @@ app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', service: 'GSTech' });
 });
 
+registerPgAuthRoutes(app);
+registerAdminRoutes(app);
+registerServicosRoutes(app);
+
 app.post('/api/staff/hash-password', requireOwnerAuth, (req, res) => {
   const password = req.body && typeof req.body.password === 'string' ? req.body.password : '';
-  if (password.length < 6 || password.length > 128) {
+  if (password.length < 4 || password.length > 128) {
     return res.status(400).json({
       ok: false,
-      error: 'A palavra-passe deve ter entre 6 e 128 caracteres.',
+      error: 'O código de acesso deve ter entre 4 e 128 caracteres.',
     });
   }
   const passwordHash = hashPassword(password);
@@ -182,6 +249,10 @@ const pageRoutes = {
 
 Object.entries(pageRoutes).forEach(([route, file]) => {
   app.get(route, (req, res) => {
+    if (route === '/login' || route === '/dashboard') {
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+      res.setHeader('Pragma', 'no-cache');
+    }
     res.sendFile(path.join(PUBLIC_DIR, file));
   });
 });
@@ -213,4 +284,9 @@ app.use((req, res) => {
 
 app.listen(PORT, HOST, () => {
   console.log(`GSTech server running at http://${HOST}:${PORT}`);
+  if (isDatabaseConfigured()) {
+    ensureSchema()
+      .then(() => console.log('[db] PostgreSQL schema verified.'))
+      .catch((err) => console.error('[db] Schema init failed:', err.message));
+  }
 });
