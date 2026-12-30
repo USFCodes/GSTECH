@@ -830,6 +830,72 @@ async function ensureSchema() {
         }
       }
 
+      // Real Notifications & Activity Audit Log (no fake seed data)
+      await client.query(`
+        CREATE TABLE IF NOT EXISTS admin_notificacoes (
+          id BIGSERIAL PRIMARY KEY,
+          tipo VARCHAR(20) NOT NULL DEFAULT 'system',
+          categoria_atividade VARCHAR(60) DEFAULT '',
+          titulo VARCHAR(180) NOT NULL,
+          remetente_nome VARCHAR(120) DEFAULT '',
+          remetente_email VARCHAR(160) DEFAULT '',
+          remetente_telefone VARCHAR(50) DEFAULT '',
+          empresa VARCHAR(140) DEFAULT '',
+          servico VARCHAR(140) DEFAULT '',
+          mensagem TEXT NOT NULL,
+          referencia VARCHAR(60) DEFAULT '',
+          ip_origem VARCHAR(64) DEFAULT '',
+          metodo_http VARCHAR(10) DEFAULT '',
+          rota VARCHAR(160) DEFAULT '',
+          estado VARCHAR(20) NOT NULL DEFAULT 'new' CHECK (estado IN ('new', 'read', 'replied')),
+          criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          atualizado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+      `);
+
+      await client.query(`
+        ALTER TABLE admin_notificacoes ADD COLUMN IF NOT EXISTS categoria_atividade VARCHAR(60) DEFAULT '';
+        ALTER TABLE admin_notificacoes ADD COLUMN IF NOT EXISTS ip_origem VARCHAR(64) DEFAULT '';
+        ALTER TABLE admin_notificacoes ADD COLUMN IF NOT EXISTS metodo_http VARCHAR(10) DEFAULT '';
+        ALTER TABLE admin_notificacoes ADD COLUMN IF NOT EXISTS rota VARCHAR(160) DEFAULT '';
+      `);
+
+      // Allow expanded activity types on tables created with the older CHECK constraint
+      await client.query(`
+        DO $$
+        BEGIN
+          IF EXISTS (
+            SELECT 1 FROM pg_constraint
+            WHERE conname = 'admin_notificacoes_tipo_check'
+              AND conrelid = 'admin_notificacoes'::regclass
+          ) THEN
+            ALTER TABLE admin_notificacoes DROP CONSTRAINT admin_notificacoes_tipo_check;
+          END IF;
+          ALTER TABLE admin_notificacoes
+            ADD CONSTRAINT admin_notificacoes_tipo_check
+            CHECK (tipo IN ('contact', 'newsletter', 'system', 'user', 'settings', 'content'));
+        END $$;
+      `);
+
+      await client.query(`
+        CREATE INDEX IF NOT EXISTS idx_admin_notificacoes_criado_em
+        ON admin_notificacoes(criado_em DESC, id DESC);
+        CREATE INDEX IF NOT EXISTS idx_admin_notificacoes_estado
+        ON admin_notificacoes(estado);
+        CREATE INDEX IF NOT EXISTS idx_admin_notificacoes_tipo
+        ON admin_notificacoes(tipo);
+      `);
+
+      await client.query(`
+        CREATE TABLE IF NOT EXISTS newsletter_inscritos (
+          id BIGSERIAL PRIMARY KEY,
+          email VARCHAR(160) NOT NULL UNIQUE,
+          ip_origem VARCHAR(64) DEFAULT '',
+          criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        ALTER TABLE newsletter_inscritos ADD COLUMN IF NOT EXISTS ip_origem VARCHAR(64) DEFAULT '';
+      `);
+
       return true;
     } finally {
       client.release();

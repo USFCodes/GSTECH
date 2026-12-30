@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/css/dashboard.css" />
+  <link rel="stylesheet" href="/css/dashboard.css?v=8" />
 </head>
 <body>
   <!-- Auth Gate (Google Sign-In for Controlador Geral) -->
@@ -344,290 +344,91 @@
           </div>
         </section>
 
-        <!-- 2. SERVIÇOS (servicos -> servicos_sub -> servicos_valores) -->
+        <!-- 2. SERVIÇOS — Linhas horizontais limpas + modais com eliminação protegida -->
         <section class="db-view" id="view-services" aria-label="Gestão de Serviços">
           <div class="view-head">
             <div>
               <h1>Serviços</h1>
-              <p>Gerencie serviços principais, subserviços (com fotos próprias) e planos de pagamento flexíveis ligados à página inicial, <code>/servicos</code> e <code>/planos</code>.</p>
-            </div>
-            <div class="view-actions">
-              <button type="button" class="btn btn-primary" id="new-service-btn">+ Novo Serviço</button>
-              <button type="button" class="btn btn-primary" id="new-subservice-btn" hidden>+ Novo Subserviço</button>
-              <button type="button" class="btn btn-primary" id="new-valor-btn" hidden>+ Novo Plano / Valor</button>
+              <p>Escolha um serviço para explorar os subserviços. Use o ícone de edição dentro do cartão para ver ou alterar.</p>
             </div>
           </div>
 
-          <div class="filter-row">
-            <div class="filter-tabs" id="svc-subtabs">
-              <button type="button" class="filter-chip is-active" data-svctab="main">Serviços Principais</button>
-              <button type="button" class="filter-chip" data-svctab="sub">Subserviços</button>
-              <button type="button" class="filter-chip" data-svctab="valores">Planos &amp; Valores</button>
-            </div>
-          </div>
-
-          <!-- TAB A: SERVIÇOS PRINCIPAIS (servicos) -->
-          <div id="svc-pane-main">
-            <div class="form-panel" id="service-form-panel" hidden>
-              <div class="db-card-head">
-                <h2 id="service-form-title">Novo serviço principal</h2>
-                <button type="button" class="db-card-link" id="cancel-service-btn">Fechar</button>
+          <div class="svc-workspace">
+            <!-- SECÇÃO 1: SERVIÇOS (sempre 1 linha com scroll horizontal) -->
+            <div class="svc-sec" id="svc-sec-main">
+              <div class="svc-sec-head">
+                <div class="svc-sec-title-wrap">
+                  <span class="svc-step-num">1</span>
+                  <h2>Serviços <span class="svc-sec-sub" id="svc-main-count"></span></h2>
+                </div>
+                <div class="svc-sec-actions">
+                  <button type="button" class="btn btn-primary btn-sm" id="new-service-btn">+ Novo Serviço</button>
+                </div>
               </div>
-              <form class="form-grid" id="service-form" novalidate>
-                <input type="hidden" id="svc-id" />
-                <div class="form-group">
-                  <label for="svc-number">Número / Ordem *</label>
-                  <input class="form-control" id="svc-number" type="text" placeholder="Ex.: 01" maxlength="10" required />
-                </div>
-                <div class="form-group">
-                  <label for="svc-category">Área / Categoria *</label>
-                  <input class="form-control" id="svc-category" type="text" placeholder="Ex.: Software, Vendas & Instal, Marketing..." maxlength="80" required />
-                </div>
-                <div class="form-group is-full">
-                  <label for="svc-title">Título do serviço *</label>
-                  <input class="form-control" id="svc-title" type="text" placeholder="Ex.: Desenvolvimento de Software e Plataformas Web" maxlength="160" required />
-                </div>
-                <div class="form-group">
-                  <label for="svc-order">Ordem de exibição</label>
-                  <input class="form-control" id="svc-order" type="number" min="0" max="999" value="1" />
-                </div>
-                <div class="form-group">
-                  <label for="svc-status">Estado de publicação *</label>
-                  <select class="form-control" id="svc-status" required>
-                    <option value="Publicado">Publicado (visível no site)</option>
-                    <option value="Rascunho">Rascunho (apenas no painel)</option>
-                  </select>
-                </div>
-                <div class="form-group is-full">
-                  <label for="svc-short">Resumo curto (aparece nos cartões) *</label>
-                  <textarea class="form-control" id="svc-short" placeholder="Explicação objetiva do serviço em 1 a 2 frases..." maxlength="600" required></textarea>
-                </div>
-                <div class="form-group is-full">
-                  <label for="svc-full">Descrição completa</label>
-                  <textarea class="form-control" id="svc-full" placeholder="Detalhes completos, metodologia, benefícios e garantias..." maxlength="3000"></textarea>
-                </div>
-                <div class="form-group is-full">
-                  <label for="svc-note">Nota geral dos planos (exibida em /planos)</label>
-                  <textarea class="form-control" id="svc-note" placeholder="Ex.: Valores de referência em FCFA..." maxlength="600"></textarea>
-                </div>
-                <div class="form-group is-full">
-                  <label for="svc-deliverables">Entregáveis principais (1 item por linha, máx. 20)</label>
-                  <textarea class="form-control" id="svc-deliverables" placeholder="Websites institucionais&#10;Aplicativos Web&#10;Apps Mobile Apple e Android"></textarea>
-                </div>
-                <div class="form-group is-full">
-                  <label for="svc-image-file">Foto de recurso (opcional — na página inicial usam-se automaticamente 2 fotos dos subserviços)</label>
-                  <div class="upload-row" style="align-items:center;">
-                    <input class="form-control" id="svc-image-file" type="file" accept="image/jpeg,image/png,image/webp" />
-                    <img class="upload-preview" id="svc-preview" alt="Pré-visualização" hidden />
-                    <button type="button" class="btn btn-outline btn-sm" id="svc-remove-photo-btn" hidden>Remover foto</button>
-                  </div>
-                </div>
-                <div class="form-group is-full">
-                  <label class="check-row">
-                    <input type="checkbox" id="svc-wide" />
-                    <span>Destacar como cartão largo na página inicial</span>
-                  </label>
-                </div>
-                <div class="form-actions">
-                  <button type="button" class="btn btn-outline" id="svc-reset-btn">Cancelar</button>
-                  <button type="submit" class="btn btn-primary" id="svc-save-btn">Guardar Serviço</button>
-                </div>
-              </form>
+
+              <div class="svc-selector-row" id="services-list" role="tablist" aria-label="Serviços principais"></div>
             </div>
 
-            <div class="filter-row">
-              <div class="filter-tabs" id="svc-filter-tabs"></div>
-              <input class="search-input" id="svc-search" type="search" placeholder="Pesquisar serviço..." />
-            </div>
-            <div class="cards-grid-3" id="services-list"></div>
-          </div>
-
-          <!-- TAB B: SUBSERVIÇOS (servicos_sub) -->
-          <div id="svc-pane-sub" hidden>
-            <div class="form-panel" id="subservice-form-panel" hidden>
-              <div class="db-card-head">
-                <h2 id="subservice-form-title">Novo subserviço</h2>
-                <button type="button" class="db-card-link" id="cancel-subservice-btn">Fechar</button>
+            <!-- SECÇÃO 2: SUBSERVIÇOS (sempre 1 linha com scroll horizontal) -->
+            <div class="svc-sec" id="svc-sec-sub" hidden>
+              <div class="svc-sec-head">
+                <div class="svc-sec-title-wrap">
+                  <span class="svc-step-num">2</span>
+                  <h2 id="svc-sub-heading">Subserviços</h2>
+                </div>
+                <div class="svc-sec-actions">
+                  <button type="button" class="btn btn-primary btn-sm" id="new-subservice-btn">+ Novo Subserviço</button>
+                </div>
               </div>
-              <form class="form-grid" id="subservice-form" novalidate>
-                <input type="hidden" id="sub-id" />
-                <div class="form-group">
-                  <label for="sub-parent">Serviço principal *</label>
-                  <select class="form-control" id="sub-parent" required></select>
-                </div>
-                <div class="form-group">
-                  <label for="sub-number">Número *</label>
-                  <input class="form-control" id="sub-number" type="text" placeholder="Ex.: 01" maxlength="10" required />
-                </div>
-                <div class="form-group is-full">
-                  <label for="sub-title">Nome do subserviço *</label>
-                  <input class="form-control" id="sub-title" type="text" placeholder="Ex.: Website, Starlink, Gestão de Rede Social..." maxlength="160" required />
-                </div>
-                <div class="form-group">
-                  <label for="sub-tag">Etiqueta de resumo</label>
-                  <input class="form-control" id="sub-tag" type="text" placeholder="Ex.: Ex.: gstic.gw" maxlength="140" />
-                </div>
-                <div class="form-group">
-                  <label for="sub-price-label">Resumo de preço</label>
-                  <input class="form-control" id="sub-price-label" type="text" placeholder="Ex.: Depende do escopo · Razoa connosco" maxlength="140" />
-                </div>
-                <div class="form-group">
-                  <label for="sub-order">Ordem</label>
-                  <input class="form-control" id="sub-order" type="number" min="0" max="999" value="1" />
-                </div>
-                <div class="form-group">
-                  <label for="sub-status">Estado *</label>
-                  <select class="form-control" id="sub-status" required>
-                    <option value="Publicado">Publicado (visível no site)</option>
-                    <option value="Rascunho">Rascunho (apenas no painel)</option>
-                  </select>
-                </div>
-                <div class="form-group is-full">
-                  <label for="sub-short">Resumo curto *</label>
-                  <textarea class="form-control" id="sub-short" placeholder="Explicação curta exibida no cartão..." maxlength="600" required></textarea>
-                </div>
-                <div class="form-group is-full">
-                  <label for="sub-full">Descrição completa</label>
-                  <textarea class="form-control" id="sub-full" placeholder="Detalhes completos mostrados ao abrir o subserviço..." maxlength="3000"></textarea>
-                </div>
-                <div class="form-group is-full">
-                  <label for="sub-deliverables">Entregáveis (1 item por linha)</label>
-                  <textarea class="form-control" id="sub-deliverables" placeholder="Design responsivo&#10;Configuração SSL&#10;Suporte inicial"></textarea>
-                </div>
-                <div class="form-group is-full">
-                  <label for="sub-examples">Exemplos / trabalhos (1 por linha: <code>Nome | Descrição | https://link | Texto do botão</code>)</label>
-                  <textarea class="form-control" id="sub-examples" placeholder="gstic.gw | Portal institucional oficial | https://gstic.gw | Visitar site"></textarea>
-                </div>
-                <div class="form-group is-full">
-                  <label for="sub-image-file">Fotografia do subserviço (JPG/PNG/WEBP · até 100 KB no Cloudflare R2)</label>
-                  <div class="upload-row" style="align-items:center;">
-                    <input class="form-control" id="sub-image-file" type="file" accept="image/jpeg,image/png,image/webp" />
-                    <img class="upload-preview" id="sub-preview" alt="Pré-visualização" hidden />
-                    <button type="button" class="btn btn-outline btn-sm" id="sub-remove-photo-btn" hidden>Remover foto</button>
-                  </div>
-                </div>
-                <div class="form-group is-full">
-                  <label for="sub-alt">Texto alternativo da imagem</label>
-                  <input class="form-control" id="sub-alt" type="text" placeholder="Descrição acessível da imagem" maxlength="220" />
-                </div>
-                <div class="form-actions">
-                  <button type="button" class="btn btn-outline" id="sub-reset-btn">Cancelar</button>
-                  <button type="submit" class="btn btn-primary" id="sub-save-btn">Guardar Subserviço</button>
-                </div>
-              </form>
+
+              <div class="svc-sub-row" id="subservices-list" aria-label="Subserviços do serviço selecionado"></div>
+              <p class="svc-hint" id="svc-sub-hint">Toque num subserviço para ver as informações, editar ou consultar os preços.</p>
             </div>
 
-            <div class="filter-row">
-              <div class="filter-tabs" id="sub-parent-filter-tabs"></div>
-              <input class="search-input" id="sub-search" type="search" placeholder="Pesquisar subserviço..." />
-            </div>
-            <div class="cards-grid-3" id="subservices-list"></div>
-          </div>
-
-          <!-- TAB C: PLANOS & VALORES (servicos_valores) -->
-          <div id="svc-pane-valores" hidden>
-            <div class="form-panel" id="valor-form-panel" hidden>
-              <div class="db-card-head">
-                <h2 id="valor-form-title">Novo plano / valor</h2>
-                <button type="button" class="db-card-link" id="cancel-valor-btn">Fechar</button>
+            <!-- SECÇÃO 3: DETALHES DO SUBSERVIÇO (só aparece após tocar num subserviço) -->
+            <div class="svc-sec" id="svc-sec-detail" hidden>
+              <div class="svc-sec-head">
+                <div class="svc-sec-title-wrap">
+                  <span class="svc-step-num">3</span>
+                  <h2 id="svc-detail-heading">Detalhes do subserviço</h2>
+                </div>
+                <div class="svc-sec-actions">
+                  <button type="button" class="btn btn-primary btn-sm" id="toggle-sub-prices-btn" aria-expanded="false">Ver preços</button>
+                  <button type="button" class="btn btn-outline btn-sm" id="edit-selected-sub-btn">Editar</button>
+                  <button type="button" class="btn-icon-quiet" id="close-sub-detail-btn" title="Fechar detalhes" aria-label="Fechar detalhes">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <line x1="18" y1="6" x2="6" y2="18" />
+                      <line x1="6" y1="6" x2="18" y2="18" />
+                    </svg>
+                  </button>
+                </div>
               </div>
-              <form class="form-grid" id="valor-form" novalidate>
-                <input type="hidden" id="val-id" />
-                <div class="form-group">
-                  <label for="val-sub">Subserviço *</label>
-                  <select class="form-control" id="val-sub" required></select>
-                </div>
-                <div class="form-group">
-                  <label for="val-billing">Tipo de pagamento *</label>
-                  <select class="form-control" id="val-billing" required>
-                    <option value="one-time">Pagamento único</option>
-                    <option value="recurring">Recorrente (Mensal / Anual)</option>
-                    <option value="custom">Sob consulta / Personalizado</option>
-                  </select>
-                </div>
-                <div class="form-group">
-                  <label for="val-name">Nome do plano *</label>
-                  <input class="form-control" id="val-name" type="text" placeholder="Ex.: Essencial, Corporativo, Aluguer Mensal..." maxlength="120" required />
-                </div>
-                <div class="form-group">
-                  <label for="val-tag">Etiqueta / Categoria</label>
-                  <input class="form-control" id="val-tag" type="text" placeholder="Ex.: Mais procurado, Pagamento único..." maxlength="80" />
-                </div>
-                <div class="form-group is-full">
-                  <label for="val-subtitle">Subtítulo / Descrição curta</label>
-                  <input class="form-control" id="val-subtitle" type="text" placeholder="Para quem é indicado este plano..." maxlength="400" />
-                </div>
-
-                <!-- Dynamic billing fields -->
-                <div class="form-group" id="val-group-onetime">
-                  <label for="val-price">Valor único (FCFA)</label>
-                  <input class="form-control" id="val-price" type="number" min="0" value="0" />
-                </div>
-                <div class="form-group" id="val-group-period">
-                  <label for="val-period">Etiqueta do período</label>
-                  <input class="form-control" id="val-period" type="text" placeholder="Ex.: pagamento único, por kit..." maxlength="80" />
-                </div>
-                <div class="form-group" id="val-group-monthly" hidden>
-                  <label for="val-monthly">Valor mensal (FCFA)</label>
-                  <input class="form-control" id="val-monthly" type="number" min="0" value="0" />
-                </div>
-                <div class="form-group" id="val-group-annual" hidden>
-                  <label for="val-annual">Valor anual por mês (FCFA)</label>
-                  <input class="form-control" id="val-annual" type="number" min="0" value="0" />
-                </div>
-                <div class="form-group is-full" id="val-group-custom" hidden>
-                  <label for="val-price-text">Texto de valor personalizado</label>
-                  <input class="form-control" id="val-price-text" type="text" placeholder="Ex.: Sob consulta / Conforme configuração" maxlength="120" />
-                </div>
-
-                <div class="form-group">
-                  <label for="val-cta">Texto do botão</label>
-                  <input class="form-control" id="val-cta" type="text" placeholder="Ex.: Pedir Website" maxlength="80" />
-                </div>
-                <div class="form-group">
-                  <label for="val-order">Ordem</label>
-                  <input class="form-control" id="val-order" type="number" min="0" max="999" value="1" />
-                </div>
-                <div class="form-group is-full">
-                  <label for="val-features">O que está incluído (1 item por linha, máx. 20)</label>
-                  <textarea class="form-control" id="val-features" placeholder="Até 5 secções adaptadas a telemóvel&#10;Certificado SSL&#10;Suporte técnico"></textarea>
-                </div>
-                <div class="form-group">
-                  <label class="check-row">
-                    <input type="checkbox" id="val-featured" />
-                    <span>Destacar este plano</span>
-                  </label>
-                </div>
-                <div class="form-group">
-                  <label class="check-row">
-                    <input type="checkbox" id="val-active" checked />
-                    <span>Ativo (visível no site)</span>
-                  </label>
-                </div>
-                <div class="form-actions">
-                  <button type="button" class="btn btn-outline" id="val-reset-btn">Cancelar</button>
-                  <button type="submit" class="btn btn-primary" id="val-save-btn">Guardar Plano</button>
-                </div>
-              </form>
+              <div id="svc-sub-detail-body"></div>
             </div>
 
-            <div class="filter-row">
-              <div class="filter-tabs" id="val-sub-filter-wrap">
-                <select class="form-control" id="val-filter-sub" style="min-width:260px;"></select>
+            <!-- SECÇÃO 4: PREÇOS / PLANOS (só aparece ao clicar em "Ver preços") -->
+            <div class="svc-sec" id="svc-sec-valores" hidden>
+              <div class="svc-sec-head">
+                <div class="svc-sec-title-wrap">
+                  <span class="svc-step-num">4</span>
+                  <h2 id="svc-val-heading">Preços e planos</h2>
+                </div>
+                <div class="svc-sec-actions">
+                  <button type="button" class="btn btn-primary btn-sm" id="new-valor-btn">+ Novo Plano</button>
+                  <button type="button" class="btn btn-outline btn-sm" id="hide-sub-prices-btn">Ocultar</button>
+                </div>
               </div>
-              <input class="search-input" id="val-search" type="search" placeholder="Pesquisar plano..." />
-            </div>
-            <div class="db-card">
+
               <div class="db-table-wrap">
                 <table class="db-table">
                   <thead>
                     <tr>
                       <th>Plano</th>
-                      <th>Serviço / Subserviço</th>
                       <th>Tipo</th>
                       <th>Valor</th>
+                      <th>Itens</th>
                       <th>Estado</th>
-                      <th>Ações</th>
+                      <th>Ação</th>
                     </tr>
                   </thead>
                   <tbody id="valores-table-body"></tbody>
@@ -738,87 +539,50 @@
           <div class="cards-grid-3" id="projects-list"></div>
         </section>
 
-        <!-- 3. GALERIA -->
+        <!-- 3. GALERIA — Carrossel 3D animado + ecrã inteiro + modal protegido -->
         <section class="db-view" id="view-gallery" aria-label="Gestão de Galeria">
-          <div class="view-head">
-            <div>
-              <h1>Galeria</h1>
-              <p>Registe fotos por ano, data de publicação, tipo de evento e informações completas para a página <code>/galerias</code>.</p>
+          <div class="gal-stage" id="gal-stage">
+            <div class="gal-stage-head" id="gal-stage-head">
+              <span class="gal-stage-eyebrow" id="gal-stage-eyebrow">GALERIA</span>
+              <h2 class="gal-stage-title" id="gal-stage-title">Carrossel de Memórias</h2>
+              <p class="gal-stage-meta" id="gal-stage-meta"></p>
             </div>
-            <div class="view-actions">
-              <button type="button" class="btn btn-outline" id="seed-gallery-btn">Importar galeria atual</button>
-              <button type="button" class="btn btn-primary" id="new-gallery-btn">+ Nova Foto / Evento</button>
-            </div>
-          </div>
 
-          <div class="form-panel" id="gallery-form-panel" hidden>
-            <div class="db-card-head">
-              <h2 id="gallery-form-title">Publicar foto na galeria</h2>
-              <button type="button" class="db-card-link" id="cancel-gallery-btn">Fechar</button>
+            <div class="gal-carousel-viewport" id="gal-carousel-viewport" tabindex="0" aria-label="Carrossel de fotografias">
+              <div class="gal-carousel-track" id="gal-carousel-track"></div>
+              <div class="gal-stage-floor" aria-hidden="true"></div>
             </div>
-            <form class="form-grid" id="gallery-form" novalidate>
-              <input type="hidden" id="gal-id" />
-              <div class="form-group">
-                <label for="gal-year">Ano *</label>
-                <select class="form-control" id="gal-year" required></select>
-              </div>
-              <div class="form-group">
-                <label for="gal-date">Data de publicação *</label>
-                <input class="form-control" id="gal-date" type="date" required />
-              </div>
-              <div class="form-group is-full">
-                <label for="gal-title">Título do evento / foto *</label>
-                <input class="form-control" id="gal-title" type="text" placeholder="Ex.: Entrega de Rede Estruturada em Bissau" maxlength="140" required />
-              </div>
-              <div class="form-group">
-                <label for="gal-event-type">Tipo / Categoria *</label>
-                <select class="form-control" id="gal-event-type" required>
-                  <option value="Evento">Evento</option>
-                  <option value="Projeto Entregue">Projeto Entregue</option>
-                  <option value="Equipa">Equipa</option>
-                  <option value="Infraestrutura">Infraestrutura</option>
-                  <option value="Formação">Formação</option>
-                  <option value="Institucional">Institucional</option>
-                </select>
-              </div>
-              <div class="form-group">
-                <label for="gal-location">Localização *</label>
-                <input class="form-control" id="gal-location" type="text" placeholder="Ex.: Bissau, Guiné-Bissau" maxlength="120" required />
-              </div>
-              <div class="form-group is-full">
-                <label for="gal-desc">Descrição / Informações do evento *</label>
-                <textarea class="form-control" id="gal-desc" placeholder="Conte o que aconteceu neste registo, parceiros envolvidos ou resultados..." maxlength="2000" required></textarea>
-              </div>
-              <div class="form-group is-full">
-                <label for="gal-image-file">Fotografia (JPG/PNG/WEBP · otimizada automaticamente até 100 KB no Cloudflare R2) *</label>
-                <div class="upload-row" style="align-items:center;">
-                  <input class="form-control" id="gal-image-file" type="file" accept="image/jpeg,image/png,image/webp" />
-                  <img class="upload-preview" id="gal-preview" alt="Pré-visualização" hidden />
-                </div>
-              </div>
-              <div class="form-group">
-                <label for="gal-alt">Texto alternativo</label>
-                <input class="form-control" id="gal-alt" type="text" placeholder="Legenda acessível da imagem" maxlength="200" />
-              </div>
-              <div class="form-group">
-                <label for="gal-status">Estado *</label>
-                <select class="form-control" id="gal-status" required>
-                  <option value="Publicado">Publicado (visível na galeria)</option>
-                  <option value="Rascunho">Rascunho (apenas no painel)</option>
-                </select>
-              </div>
-              <div class="form-actions">
-                <button type="button" class="btn btn-outline" id="gal-reset-btn">Cancelar</button>
-                <button type="submit" class="btn btn-primary" id="gal-save-btn">Guardar Foto</button>
-              </div>
-            </form>
-          </div>
 
-          <div class="filter-row">
-            <div class="filter-tabs" id="gal-filter-tabs"></div>
-            <input class="search-input" id="gal-search" type="search" placeholder="Pesquisar evento ou local..." />
+            <div id="gal-empty-state" class="gal-empty-wrap" hidden>
+              <div class="empty-box">Nenhuma memória registada para este ano. Clique em <strong>+ Nova foto</strong>.</div>
+            </div>
+
+            <div class="gal-stage-controls" id="gal-stage-controls">
+              <div class="gal-ctrl-group">
+                <button type="button" class="gal-ctrl-btn" id="gal-prev-btn" aria-label="Foto anterior" title="Anterior">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6" /></svg>
+                </button>
+                <div class="gal-dots" id="gal-dots" role="tablist" aria-label="Selecionar fotografia"></div>
+                <button type="button" class="gal-ctrl-btn" id="gal-next-btn" aria-label="Próxima foto" title="Próxima">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6" /></svg>
+                </button>
+              </div>
+
+              <div class="gal-ctrl-tools">
+                <button type="button" class="gal-autoplay-btn is-playing" id="gal-autoplay-btn" aria-pressed="true" title="Pausar ou retomar rotação automática">
+                  <span id="gal-autoplay-label">Auto</span>
+                </button>
+                <select class="gal-year-select" id="gal-year-select" aria-label="Selecionar ano" title="Filtrar por ano">
+                  <option value="Todos">Todos</option>
+                </select>
+                <button type="button" class="gal-add-btn" id="new-gallery-btn" title="Adicionar nova foto ou evento">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
+                  <span>Nova foto</span>
+                </button>
+                <button type="button" class="gal-seed-btn" id="seed-gallery-btn" title="Importar galeria atual">Importar</button>
+              </div>
+            </div>
           </div>
-          <div class="cards-grid-3" id="gallery-list"></div>
         </section>
 
         <!-- 4. NOTIFICAÇÕES -->
@@ -861,9 +625,12 @@
               <button type="button" class="filter-chip" data-nfilter="new">Por ler</button>
               <button type="button" class="filter-chip" data-nfilter="contact">Contactos</button>
               <button type="button" class="filter-chip" data-nfilter="newsletter">Newsletter</button>
+              <button type="button" class="filter-chip" data-nfilter="user">Utilizadores</button>
+              <button type="button" class="filter-chip" data-nfilter="settings">Configurações</button>
+              <button type="button" class="filter-chip" data-nfilter="content">Conteúdos</button>
               <button type="button" class="filter-chip" data-nfilter="system">Sistema</button>
             </div>
-            <input class="search-input" id="notif-search" type="search" placeholder="Pesquisar remetente ou mensagem..." />
+            <input class="search-input" id="notif-search" type="search" placeholder="Pesquisar remetente, IP ou atividade..." />
           </div>
 
           <div class="db-card">
@@ -871,9 +638,9 @@
               <table class="db-table">
                 <thead>
                   <tr>
-                    <th>Tipo</th>
-                    <th>Remetente / Título</th>
-                    <th>Serviço / Resumo</th>
+                    <th>Tipo / Atividade</th>
+                    <th>Origem / IP</th>
+                    <th>Resumo</th>
                     <th>Estado</th>
                     <th>Data</th>
                     <th>Ações</th>
@@ -908,13 +675,6 @@
 
           <!-- Sub-tab: Staff & Roles -->
           <div id="stab-staff">
-            <div class="role-grid" id="role-grid">
-              <div class="role-card">
-                <h3>A carregar cargos...</h3>
-                <p>A sincronizar perfis diretamente da base de dados.</p>
-              </div>
-            </div>
-
             <div class="form-panel" id="staff-form-panel" hidden>
               <div class="db-card-head">
                 <h2 id="staff-form-title">Registar novo trabalhador</h2>
@@ -1308,8 +1068,385 @@
     </div>
   </div>
 
+  <!-- Services Dedicated Modal (Ver / Editar / Criar + Eliminação Protegida) -->
+  <div class="db-modal-backdrop" id="svc-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="svc-modal-title">
+    <div class="db-modal svc-modal">
+      <div class="svc-modal-head">
+        <div class="svc-modal-title-group">
+          <h3 id="svc-modal-title">Serviço</h3>
+          <div class="svc-mode-tabs" id="svc-modal-mode-tabs" hidden>
+            <button type="button" class="svc-mode-tab is-active" data-svc-mode="view">Ver</button>
+            <button type="button" class="svc-mode-tab" data-svc-mode="edit">Editar</button>
+          </div>
+        </div>
+        <button type="button" class="btn btn-outline btn-sm" id="svc-modal-close">Fechar</button>
+      </div>
+
+      <div class="svc-modal-body">
+        <!-- Read-Only Summary View -->
+        <div id="svc-modal-view-pane" hidden></div>
+
+        <!-- Form 1: Serviço Principal -->
+        <form class="form-grid" id="service-form" novalidate hidden>
+          <input type="hidden" id="svc-id" />
+          <div class="form-group">
+            <label for="svc-number">Número *</label>
+            <input class="form-control" id="svc-number" type="text" placeholder="Ex.: 01" maxlength="10" required />
+          </div>
+          <div class="form-group">
+            <label for="svc-category">Área / Categoria *</label>
+            <input class="form-control" id="svc-category" type="text" placeholder="Ex.: Software, Marketing..." maxlength="80" required />
+          </div>
+          <div class="form-group is-full">
+            <label for="svc-title">Título do serviço *</label>
+            <input class="form-control" id="svc-title" type="text" placeholder="Ex.: Desenvolvimento de Software e Plataformas Web" maxlength="160" required />
+          </div>
+          <div class="form-group">
+            <label for="svc-order">Ordem</label>
+            <input class="form-control" id="svc-order" type="number" min="0" max="999" value="1" />
+          </div>
+          <div class="form-group">
+            <label for="svc-status">Estado *</label>
+            <select class="form-control" id="svc-status" required>
+              <option value="Publicado">Publicado (visível no site)</option>
+              <option value="Rascunho">Rascunho (apenas no painel)</option>
+            </select>
+          </div>
+          <div class="form-group is-full">
+            <label for="svc-short">Resumo curto *</label>
+            <textarea class="form-control" id="svc-short" placeholder="Explicação objetiva em 1 a 2 frases..." maxlength="600" required></textarea>
+          </div>
+          <div class="form-group is-full">
+            <label for="svc-full">Descrição completa</label>
+            <textarea class="form-control" id="svc-full" placeholder="Detalhes completos, metodologia e garantias..." maxlength="3000"></textarea>
+          </div>
+          <div class="form-group is-full">
+            <label for="svc-note">Nota geral dos planos (exibida em /planos)</label>
+            <textarea class="form-control" id="svc-note" placeholder="Ex.: Valores de referência em FCFA..." maxlength="600"></textarea>
+          </div>
+          <div class="form-group is-full">
+            <label for="svc-deliverables">Entregáveis principais (1 item por linha)</label>
+            <textarea class="form-control" id="svc-deliverables" placeholder="Websites institucionais&#10;Aplicativos Web"></textarea>
+          </div>
+          <div class="form-group is-full">
+            <label for="svc-image-file">Foto de recurso (opcional — a Home usa 2 fotos dos subserviços)</label>
+            <div class="upload-row" style="align-items:center;">
+              <input class="form-control" id="svc-image-file" type="file" accept="image/jpeg,image/png,image/webp" />
+              <img class="upload-preview" id="svc-preview" alt="Pré-visualização" hidden />
+              <button type="button" class="btn btn-outline btn-sm" id="svc-remove-photo-btn" hidden>Remover foto</button>
+            </div>
+          </div>
+          <div class="form-group is-full">
+            <label class="check-row">
+              <input type="checkbox" id="svc-wide" />
+              <span>Destacar como cartão largo na página inicial</span>
+            </label>
+          </div>
+          <div class="form-actions">
+            <button type="button" class="btn btn-outline" id="svc-reset-btn">Cancelar</button>
+            <button type="submit" class="btn btn-primary" id="svc-save-btn">Guardar Serviço</button>
+          </div>
+        </form>
+
+        <!-- Form 2: Subserviço -->
+        <form class="form-grid" id="subservice-form" novalidate hidden>
+          <input type="hidden" id="sub-id" />
+          <div class="form-group">
+            <label for="sub-parent">Serviço principal *</label>
+            <select class="form-control" id="sub-parent" required></select>
+          </div>
+          <div class="form-group">
+            <label for="sub-number">Número *</label>
+            <input class="form-control" id="sub-number" type="text" placeholder="Ex.: 01" maxlength="10" required />
+          </div>
+          <div class="form-group is-full">
+            <label for="sub-title">Nome do subserviço *</label>
+            <input class="form-control" id="sub-title" type="text" placeholder="Ex.: Website, Starlink..." maxlength="160" required />
+          </div>
+          <div class="form-group">
+            <label for="sub-tag">Etiqueta</label>
+            <input class="form-control" id="sub-tag" type="text" placeholder="Ex.: Ex.: gstic.gw" maxlength="140" />
+          </div>
+          <div class="form-group">
+            <label for="sub-price-label">Resumo de preço</label>
+            <input class="form-control" id="sub-price-label" type="text" placeholder="Ex.: Sob consulta" maxlength="140" />
+          </div>
+          <div class="form-group">
+            <label for="sub-order">Ordem</label>
+            <input class="form-control" id="sub-order" type="number" min="0" max="999" value="1" />
+          </div>
+          <div class="form-group">
+            <label for="sub-status">Estado *</label>
+            <select class="form-control" id="sub-status" required>
+              <option value="Publicado">Publicado (visível no site)</option>
+              <option value="Rascunho">Rascunho (apenas no painel)</option>
+            </select>
+          </div>
+          <div class="form-group is-full">
+            <label for="sub-short">Resumo curto *</label>
+            <textarea class="form-control" id="sub-short" placeholder="Explicação curta exibida no cartão..." maxlength="600" required></textarea>
+          </div>
+          <div class="form-group is-full">
+            <label for="sub-full">Descrição completa</label>
+            <textarea class="form-control" id="sub-full" placeholder="Detalhes completos do subserviço..." maxlength="3000"></textarea>
+          </div>
+          <div class="form-group is-full">
+            <label for="sub-deliverables">Entregáveis (1 item por linha)</label>
+            <textarea class="form-control" id="sub-deliverables" placeholder="Design responsivo&#10;Certificado SSL"></textarea>
+          </div>
+          <div class="form-group is-full">
+            <label for="sub-examples">Exemplos (1 por linha: <code>Nome | Descrição | https://link | Texto</code>)</label>
+            <textarea class="form-control" id="sub-examples" placeholder="gstic.gw | Portal institucional | https://gstic.gw | Visitar site"></textarea>
+          </div>
+          <div class="form-group is-full">
+            <label for="sub-image-file">Fotografia (JPG/PNG/WEBP · até 100 KB)</label>
+            <div class="upload-row" style="align-items:center;">
+              <input class="form-control" id="sub-image-file" type="file" accept="image/jpeg,image/png,image/webp" />
+              <img class="upload-preview" id="sub-preview" alt="Pré-visualização" hidden />
+              <button type="button" class="btn btn-outline btn-sm" id="sub-remove-photo-btn" hidden>Remover foto</button>
+            </div>
+          </div>
+          <div class="form-group is-full">
+            <label for="sub-alt">Texto alternativo da imagem</label>
+            <input class="form-control" id="sub-alt" type="text" placeholder="Descrição acessível da imagem" maxlength="220" />
+          </div>
+          <div class="form-actions">
+            <button type="button" class="btn btn-outline" id="sub-reset-btn">Cancelar</button>
+            <button type="submit" class="btn btn-primary" id="sub-save-btn">Guardar Subserviço</button>
+          </div>
+        </form>
+
+        <!-- Form 3: Plano / Preço -->
+        <form class="form-grid" id="valor-form" novalidate hidden>
+          <input type="hidden" id="val-id" />
+          <div class="form-group">
+            <label for="val-sub">Subserviço *</label>
+            <select class="form-control" id="val-sub" required></select>
+          </div>
+          <div class="form-group">
+            <label for="val-billing">Tipo de pagamento *</label>
+            <select class="form-control" id="val-billing" required>
+              <option value="one-time">Pagamento único</option>
+              <option value="recurring">Recorrente (Mensal / Anual)</option>
+              <option value="custom">Sob consulta / Personalizado</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="val-name">Nome do plano *</label>
+            <input class="form-control" id="val-name" type="text" placeholder="Ex.: Essencial, Corporativo..." maxlength="120" required />
+          </div>
+          <div class="form-group">
+            <label for="val-tag">Etiqueta</label>
+            <input class="form-control" id="val-tag" type="text" placeholder="Ex.: Mais procurado..." maxlength="80" />
+          </div>
+          <div class="form-group is-full">
+            <label for="val-subtitle">Subtítulo / Descrição curta</label>
+            <input class="form-control" id="val-subtitle" type="text" placeholder="Para quem é indicado este plano..." maxlength="400" />
+          </div>
+          <div class="form-group" id="val-group-onetime">
+            <label for="val-price">Valor único (FCFA)</label>
+            <input class="form-control" id="val-price" type="number" min="0" value="0" />
+          </div>
+          <div class="form-group" id="val-group-period">
+            <label for="val-period">Etiqueta do período</label>
+            <input class="form-control" id="val-period" type="text" placeholder="Ex.: pagamento único..." maxlength="80" />
+          </div>
+          <div class="form-group" id="val-group-monthly" hidden>
+            <label for="val-monthly">Valor mensal (FCFA)</label>
+            <input class="form-control" id="val-monthly" type="number" min="0" value="0" />
+          </div>
+          <div class="form-group" id="val-group-annual" hidden>
+            <label for="val-annual">Valor anual por mês (FCFA)</label>
+            <input class="form-control" id="val-annual" type="number" min="0" value="0" />
+          </div>
+          <div class="form-group is-full" id="val-group-custom" hidden>
+            <label for="val-price-text">Texto de valor personalizado</label>
+            <input class="form-control" id="val-price-text" type="text" placeholder="Ex.: Sob consulta" maxlength="120" />
+          </div>
+          <div class="form-group">
+            <label for="val-cta">Texto do botão</label>
+            <input class="form-control" id="val-cta" type="text" placeholder="Ex.: Pedir proposta" maxlength="80" />
+          </div>
+          <div class="form-group">
+            <label for="val-order">Ordem</label>
+            <input class="form-control" id="val-order" type="number" min="0" max="999" value="1" />
+          </div>
+          <div class="form-group is-full">
+            <label for="val-features">O que está incluído (1 item por linha)</label>
+            <textarea class="form-control" id="val-features" placeholder="Até 5 secções adaptadas&#10;Certificado SSL"></textarea>
+          </div>
+          <div class="form-group">
+            <label class="check-row">
+              <input type="checkbox" id="val-featured" />
+              <span>Destacar este plano</span>
+            </label>
+          </div>
+          <div class="form-group">
+            <label class="check-row">
+              <input type="checkbox" id="val-active" checked />
+              <span>Ativo (visível no site)</span>
+            </label>
+          </div>
+          <div class="form-actions">
+            <button type="button" class="btn btn-outline" id="val-reset-btn">Cancelar</button>
+            <button type="submit" class="btn btn-primary" id="val-save-btn">Guardar Plano</button>
+          </div>
+        </form>
+
+        <!-- Hidden / Collapsed Danger Zone (proteção contra eliminação acidental) -->
+        <details class="svc-danger-zone" id="svc-danger-zone" hidden>
+          <summary>Opções avançadas</summary>
+          <div class="svc-danger-content">
+            <p class="svc-danger-desc" id="svc-danger-desc"></p>
+            <label class="check-row svc-danger-check">
+              <input type="checkbox" id="svc-danger-ack" />
+              <span>Compreendo que esta eliminação é permanente e não pode ser desfeita.</span>
+            </label>
+            <div class="svc-danger-type-wrap" id="svc-danger-type-wrap" hidden>
+              <label for="svc-danger-confirm-input">Escreva <strong>ELIMINAR</strong> para desbloquear:</label>
+              <input class="form-control" id="svc-danger-confirm-input" type="text" autocomplete="off" placeholder="ELIMINAR" />
+            </div>
+            <div class="svc-danger-actions">
+              <button type="button" class="btn btn-danger btn-sm" id="svc-danger-delete-btn" disabled>Eliminar definitivamente</button>
+            </div>
+          </div>
+        </details>
+      </div>
+    </div>
+  </div>
+
+  <!-- Gallery Fullscreen Lightbox -->
+  <div class="gal-lightbox" id="gal-lightbox" role="dialog" aria-modal="true" aria-label="Visualizador de fotografia em ecrã inteiro" hidden>
+    <div class="gal-lb-top">
+      <div class="gal-lb-head-info">
+        <span class="gal-lb-year" id="gal-lb-year"></span>
+        <span class="gal-lb-counter" id="gal-lb-counter"></span>
+      </div>
+      <div class="gal-lb-actions">
+        <button type="button" class="gal-lb-action-btn" id="gal-lb-view-btn" title="Ver informações completas">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" /><circle cx="12" cy="12" r="3" /></svg>
+          <span>Ver</span>
+        </button>
+        <button type="button" class="gal-lb-action-btn" id="gal-lb-edit-btn" title="Editar fotografia">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9" /><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>
+          <span>Editar</span>
+        </button>
+        <button type="button" class="gal-lb-close-btn" id="gal-lb-close-btn" aria-label="Fechar ecrã inteiro" title="Fechar">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="gal-lb-stage" id="gal-lb-stage">
+      <button type="button" class="gal-lb-nav is-prev" id="gal-lb-prev" aria-label="Foto anterior" title="Anterior">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6" /></svg>
+      </button>
+      <img class="gal-lb-img" id="gal-lb-img" alt="" />
+      <button type="button" class="gal-lb-nav is-next" id="gal-lb-next" aria-label="Próxima foto" title="Próxima">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6" /></svg>
+      </button>
+    </div>
+
+    <div class="gal-lb-caption">
+      <h3 id="gal-lb-title"></h3>
+      <p id="gal-lb-meta"></p>
+    </div>
+  </div>
+
+  <!-- Gallery Dedicated Modal (Ver / Editar / Criar + Eliminação Protegida) -->
+  <div class="db-modal-backdrop" id="gal-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="gal-modal-title">
+    <div class="db-modal svc-modal">
+      <div class="svc-modal-head">
+        <div class="svc-modal-title-group">
+          <h3 id="gal-modal-title">Fotografia</h3>
+          <div class="svc-mode-tabs" id="gal-modal-mode-tabs" hidden>
+            <button type="button" class="svc-mode-tab is-active" data-gal-mode="view">Ver</button>
+            <button type="button" class="svc-mode-tab" data-gal-mode="edit">Editar</button>
+          </div>
+        </div>
+        <button type="button" class="btn btn-outline btn-sm" id="gal-modal-close">Fechar</button>
+      </div>
+
+      <div class="svc-modal-body">
+        <div id="gal-modal-view-pane" hidden></div>
+
+        <form class="form-grid" id="gallery-form" novalidate hidden>
+          <input type="hidden" id="gal-id" />
+          <div class="form-group">
+            <label for="gal-year">Ano *</label>
+            <select class="form-control" id="gal-year" required></select>
+          </div>
+          <div class="form-group">
+            <label for="gal-date">Data de publicação *</label>
+            <input class="form-control" id="gal-date" type="date" required />
+          </div>
+          <div class="form-group is-full">
+            <label for="gal-title">Título do evento / foto *</label>
+            <input class="form-control" id="gal-title" type="text" placeholder="Ex.: Entrega de Rede Estruturada em Bissau" maxlength="140" required />
+          </div>
+          <div class="form-group">
+            <label for="gal-event-type">Tipo / Categoria *</label>
+            <select class="form-control" id="gal-event-type" required>
+              <option value="Evento">Evento</option>
+              <option value="Projeto Entregue">Projeto Entregue</option>
+              <option value="Equipa">Equipa</option>
+              <option value="Infraestrutura">Infraestrutura</option>
+              <option value="Formação">Formação</option>
+              <option value="Institucional">Institucional</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="gal-location">Localização *</label>
+            <input class="form-control" id="gal-location" type="text" placeholder="Ex.: Bissau, Guiné-Bissau" maxlength="120" required />
+          </div>
+          <div class="form-group is-full">
+            <label for="gal-desc">Descrição / Informações do evento *</label>
+            <textarea class="form-control" id="gal-desc" placeholder="Conte o que aconteceu neste registo, parceiros envolvidos ou resultados..." maxlength="2000" required></textarea>
+          </div>
+          <div class="form-group is-full">
+            <label for="gal-image-file">Fotografia (JPG/PNG/WEBP · otimizada automaticamente até 100 KB no Cloudflare R2) *</label>
+            <div class="upload-row" style="align-items:center;">
+              <input class="form-control" id="gal-image-file" type="file" accept="image/jpeg,image/png,image/webp" />
+              <img class="upload-preview" id="gal-preview" alt="Pré-visualização" hidden />
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="gal-alt">Texto alternativo</label>
+            <input class="form-control" id="gal-alt" type="text" placeholder="Legenda acessível da imagem" maxlength="200" />
+          </div>
+          <div class="form-group">
+            <label for="gal-status">Estado *</label>
+            <select class="form-control" id="gal-status" required>
+              <option value="Publicado">Publicado (visível na galeria)</option>
+              <option value="Rascunho">Rascunho (desativado / apenas no painel)</option>
+            </select>
+          </div>
+          <div class="form-actions">
+            <button type="button" class="btn btn-outline" id="gal-reset-btn">Cancelar</button>
+            <button type="submit" class="btn btn-primary" id="gal-save-btn">Guardar Foto</button>
+          </div>
+        </form>
+
+        <!-- Hidden / Collapsed Danger Zone -->
+        <details class="svc-danger-zone" id="gal-danger-zone" hidden>
+          <summary>Opções avançadas</summary>
+          <div class="svc-danger-content">
+            <p class="svc-danger-desc" id="gal-danger-desc"></p>
+            <label class="check-row svc-danger-check">
+              <input type="checkbox" id="gal-danger-ack" />
+              <span>Compreendo que esta eliminação é permanente e não pode ser desfeita.</span>
+            </label>
+            <div class="svc-danger-actions">
+              <button type="button" class="btn btn-danger btn-sm" id="gal-danger-delete-btn" disabled>Eliminar definitivamente</button>
+            </div>
+          </div>
+        </details>
+      </div>
+    </div>
+  </div>
+
   <div class="db-toast" id="db-toast" role="status" aria-live="polite"></div>
 
-  <script type="module" src="/js/dashboard.js?v=9"></script>
+  <script type="module" src="/js/dashboard.js?v=19"></script>
 </body>
 </html>

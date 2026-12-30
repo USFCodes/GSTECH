@@ -80,16 +80,27 @@ const state = {
     announcementTitle: 'Operação GSTech 2026 em curso',
     announcementBody: 'Publique novos serviços manualmente, organize fotos por ano na Galeria e acompanhe todos os pedidos enviados pelo site em tempo real.',
   },
-  svcCategory: 'Todos',
-  svcSubTab: 'main',
-  svcSubParentFilter: 'Todos',
-  svcValSubFilter: 'Todos',
+  selectedServiceId: '',
+  selectedSubId: '',
+  subManuallyClosed: false,
+  showSubPrices: false,
+  svcSaving: false,
+  svcModal: { entity: '', mode: 'edit', id: '' },
   svcRemovePhoto: false,
   subRemovePhoto: false,
   subservices: [],
   valores: [],
   galYear: 'Todos',
-  prjFilter: 'Todos',
+  galActiveIndex: 0,
+  galAutoPlay: true,
+  galAutoTimer: null,
+  galHoverPaused: false,
+  galFiltered: [],
+  galModal: { mode: 'view', id: '' },
+  galLightboxOpen: false,
+  galSaving: false,
+  galDragMoved: false,
+  prjFilter: 'Em curso',
   prjRemovePhoto: false,
   projects: [],
   notifFilter: 'all',
@@ -288,6 +299,14 @@ function switchView(viewName) {
   $('db-sidebar').classList.remove('is-open');
   $('notif-popover').classList.remove('is-open');
   $('bell-btn').setAttribute('aria-expanded', 'false');
+  if (viewName === 'gallery') {
+    requestAnimationFrame(() => {
+      updateGalleryCarouselUI();
+      syncGalleryAutoplay();
+    });
+  } else {
+    stopGalleryAutoplay();
+  }
 }
 
 function updateProfileUI(profile) {
@@ -337,7 +356,6 @@ function getCallerPrivilegeLevel() {
 }
 
 function renderCargosUI() {
-  const grid = $('role-grid');
   const select = $('stf-role');
   const newBtn = $('new-staff-btn');
   const canManage = isAccountManagerUser();
@@ -349,23 +367,6 @@ function renderCargosUI() {
   const pwTabBtn = document.querySelector('#settings-tabs [data-stab="passwords"]');
   if (pwTabBtn) {
     pwTabBtn.hidden = !canManage;
-  }
-
-  if (grid) {
-    if (state.cargos.length === 0) {
-      grid.innerHTML = `<div class="role-card"><h3>Sem cargos carregados</h3><p>Verifique a ligação com a base de dados para carregar os cargos.</p></div>`;
-    } else {
-      grid.innerHTML = state.cargos
-        .map(
-          (c) => `
-            <div class="role-card">
-              <h3>${escapeHTML(c.nome)}</h3>
-              <p>${escapeHTML(c.descricao || 'Perfil configurado na base de dados.')}</p>
-            </div>
-          `
-        )
-        .join('');
-    }
   }
 
   if (select) {
@@ -507,6 +508,25 @@ async function loadProjetosFromDb() {
   }
 }
 
+async function loadNotificacoesFromDb() {
+  if (!state.pgAuth) return;
+  try {
+    const res = await fetch('/api/admin/notificacoes', { credentials: 'include' });
+    if (!res.ok) {
+      if (res.status === 403) {
+        state.notifications = [];
+      }
+      return;
+    }
+    const data = await res.json().catch(() => ({}));
+    if (data && data.ok && Array.isArray(data.notificacoes)) {
+      state.notifications = data.notificacoes;
+    }
+  } catch {
+    // Keep current state on transient failure
+  }
+}
+
 function populateYearSelectElement(selectId, selectedYear) {
   const select = $(selectId);
   if (!select) return;
@@ -545,19 +565,21 @@ async function loadAllData() {
     state.activities = data.activities || [];
     state.company = { ...state.company, ...(data.company || {}) };
     if (state.pgAuth) {
-      // Never load fake demo staff when authenticated against PostgreSQL
+      // Never load fake demo data when authenticated against PostgreSQL
       state.staff = [];
       state.gallery = [];
       state.projects = [];
       state.services = [];
       state.subservices = [];
       state.valores = [];
+      state.notifications = [];
       await Promise.all([
         loadCargosFromDb(),
         loadAdminConfigFromDb(),
         loadMemoriasFromDb(),
         loadProjetosFromDb(),
         loadServicosFromDb(),
+        loadNotificacoesFromDb(),
       ]);
       try {
         const res = await fetch('/api/staff/users', { credentials: 'include' });
@@ -784,207 +806,687 @@ function renderNotificationPopover() {
   });
 }
 
-// 2. Services (servicos -> servicos_sub -> servicos_valores)
+// 2. Services — Single-row strips + progressive disclosure + modal editor & protected delete
+const BILLING_LABELS = { 'one-time': 'Único', recurring: 'Recorrente', custom: 'Sob consulta' };
+const EDIT_ICON_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9" /><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>`;
+
 function formatMoneyCFA(amount) {
   const num = Number(amount || 0);
-  if (!Number.isFinite(num) || num <= 0) return '0 FCFA';
-  return `${Math.round(num).toLocaleString('pt-PT')} FCFA`;
+  return Number.isFinite(num) && num > 0 ? `${Math.round(num).toLocaleString('pt-PT')} FCFA` : '0 FCFA';
 }
 
-function switchServiceSubTab(tab) {
-  const next = tab === 'sub' || tab === 'valores' ? tab : 'main';
-  state.svcSubTab = next;
-  document.querySelectorAll('#svc-subtabs .filter-chip').forEach((btn) => {
-    btn.classList.toggle('is-active', btn.dataset.svctab === next);
-  });
-  const paneMain = $('svc-pane-main');
-  const paneSub = $('svc-pane-sub');
-  const paneVal = $('svc-pane-valores');
-  if (paneMain) paneMain.hidden = next !== 'main';
-  if (paneSub) paneSub.hidden = next !== 'sub';
-  if (paneVal) paneVal.hidden = next !== 'valores';
+function sortByOrder(list) {
+  return list.sort((a, b) => (Number(a.ordem || 0) - Number(b.ordem || 0)) || (Number(a.id || 0) - Number(b.id || 0)));
+}
 
-  const btnMain = $('new-service-btn');
-  const btnSub = $('new-subservice-btn');
-  const btnVal = $('new-valor-btn');
-  if (btnMain) btnMain.hidden = next !== 'main';
-  if (btnSub) btnSub.hidden = next !== 'sub';
-  if (btnVal) btnVal.hidden = next !== 'valores';
+function upsertLocalItem(list, item) {
+  if (!item || item.id === undefined) return;
+  const key = String(item.id);
+  const idx = list.findIndex((x) => String(x.id) === key);
+  if (idx >= 0) {
+    list[idx] = { ...list[idx], ...item };
+  } else {
+    list.push(item);
+  }
+  sortByOrder(list);
+}
+
+function getSelectedService() {
+  return state.services.find((s) => String(s.id) === String(state.selectedServiceId)) || null;
+}
+
+function getSelectedSub() {
+  if (!state.selectedSubId) return null;
+  return state.subservices.find((sub) => String(sub.id) === String(state.selectedSubId)) || null;
+}
+
+function getSubsForService(serviceId) {
+  return state.subservices.filter((sub) => String(sub.servico_id) === String(serviceId));
+}
+
+function getValoresForSub(subId) {
+  return state.valores.filter((v) => String(v.sub_servico_id) === String(subId));
+}
+
+function syncSvcSelection() {
+  if (!state.services.length) {
+    state.selectedServiceId = '';
+    state.selectedSubId = '';
+    state.showSubPrices = false;
+    state.subManuallyClosed = false;
+    return;
+  }
+  if (!getSelectedService()) {
+    state.selectedServiceId = String(state.services[0].id);
+    state.selectedSubId = '';
+    state.showSubPrices = false;
+    state.subManuallyClosed = false;
+  }
+  const subs = getSubsForService(state.selectedServiceId);
+  if (!subs.length) {
+    state.selectedSubId = '';
+    state.showSubPrices = false;
+    return;
+  }
+  if (!subs.some((sub) => String(sub.id) === String(state.selectedSubId))) {
+    if (!state.subManuallyClosed) {
+      state.selectedSubId = String(subs[0].id);
+    } else {
+      state.selectedSubId = '';
+    }
+    state.showSubPrices = false;
+  }
+}
+
+async function svcRequest(url, method, body, isFormData = false) {
+  const headers = { 'X-Requested-With': 'GSTech' };
+  if (!isFormData && body !== undefined) headers['Content-Type'] = 'application/json';
+  const res = await fetch(url, {
+    method,
+    credentials: 'include',
+    headers,
+    body: body === undefined ? undefined : (isFormData ? body : JSON.stringify(body)),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.ok) throw new Error(data.error || 'Operação falhou. Tente novamente.');
+  return data;
+}
+
+function setFormPreview(prefix, url) {
+  const img = $(`${prefix}-preview`);
+  const rmBtn = $(`${prefix}-remove-photo-btn`);
+  const safe = safeUrl(url || '');
+  if (img) {
+    if (safe) {
+      img.src = safe;
+      img.hidden = false;
+    } else {
+      img.hidden = true;
+      img.removeAttribute('src');
+    }
+  }
+  if (rmBtn) rmBtn.hidden = !safe;
 }
 
 function syncBillingFieldVisibility() {
-  const billingEl = $('val-billing');
-  const billing = billingEl ? billingEl.value : 'one-time';
-  const gOne = $('val-group-onetime');
-  const gPer = $('val-group-period');
-  const gMon = $('val-group-monthly');
-  const gAnn = $('val-group-annual');
-  const gCus = $('val-group-custom');
-  if (gOne) gOne.hidden = billing !== 'one-time';
-  if (gPer) gPer.hidden = billing !== 'one-time';
-  if (gMon) gMon.hidden = billing !== 'recurring';
-  if (gAnn) gAnn.hidden = billing !== 'recurring';
-  if (gCus) gCus.hidden = billing !== 'custom';
+  const billing = $('val-billing')?.value || 'one-time';
+  const map = {
+    'val-group-onetime': billing !== 'one-time',
+    'val-group-period': billing !== 'one-time',
+    'val-group-monthly': billing !== 'recurring',
+    'val-group-annual': billing !== 'recurring',
+    'val-group-custom': billing !== 'custom',
+  };
+  Object.entries(map).forEach(([id, hide]) => {
+    const el = $(id);
+    if (el) el.hidden = hide;
+  });
 }
 
 function populateServiceSelects() {
-  const subParentSel = $('sub-parent');
-  if (subParentSel) {
-    const prev = subParentSel.value;
-    subParentSel.innerHTML = state.services
-      .map((s) => `<option value="${escapeHTML(String(s.id))}">${escapeHTML(s.numero || s.number || '')}. ${escapeHTML(s.categoria || s.category || s.titulo || s.title)}</option>`)
+  const subParent = $('sub-parent');
+  if (subParent) {
+    subParent.innerHTML = state.services
+      .map((s) => `<option value="${escapeHTML(String(s.id))}">${escapeHTML(s.numero || '')}. ${escapeHTML(s.categoria || s.titulo || '')}</option>`)
       .join('');
-    if (prev && state.services.some((s) => String(s.id) === String(prev))) {
-      subParentSel.value = prev;
-    }
+    if (state.selectedServiceId) subParent.value = String(state.selectedServiceId);
   }
-
-  const serviceById = new Map(state.services.map((s) => [String(s.id), s]));
-  const subOptionsHTML = state.subservices
-    .map((sub) => {
-      const parent = serviceById.get(String(sub.servico_id));
-      const parentLabel = parent ? (parent.categoria || parent.category || parent.titulo || '') : 'Serviço';
-      return `<option value="${escapeHTML(String(sub.id))}">${escapeHTML(parentLabel)} — ${escapeHTML(sub.titulo || sub.title)}</option>`;
-    })
-    .join('');
-
-  const valSubSel = $('val-sub');
-  if (valSubSel) {
-    const prev = valSubSel.value;
-    valSubSel.innerHTML = subOptionsHTML;
-    if (prev && state.subservices.some((sub) => String(sub.id) === String(prev))) {
-      valSubSel.value = prev;
-    }
-  }
-
-  const valFilterSel = $('val-filter-sub');
-  if (valFilterSel) {
-    const prevFilter = state.svcValSubFilter || 'Todos';
-    valFilterSel.innerHTML = `<option value="Todos">Todos os subserviços (${state.valores.length})</option>${subOptionsHTML}`;
-    if (prevFilter === 'Todos' || state.subservices.some((sub) => String(sub.id) === String(prevFilter))) {
-      valFilterSel.value = prevFilter;
-    } else {
-      state.svcValSubFilter = 'Todos';
-      valFilterSel.value = 'Todos';
-    }
+  const valSub = $('val-sub');
+  if (valSub) {
+    const svcMap = new Map(state.services.map((s) => [String(s.id), s.categoria || s.titulo || 'Serviço']));
+    valSub.innerHTML = state.subservices
+      .map((sub) => `<option value="${escapeHTML(String(sub.id))}">${escapeHTML(svcMap.get(String(sub.servico_id)) || 'Serviço')} — ${escapeHTML(sub.titulo || '')}</option>`)
+      .join('');
+    if (state.selectedSubId) valSub.value = String(state.selectedSubId);
   }
 }
 
-function renderServices() {
-  switchServiceSubTab(state.svcSubTab || 'main');
-  populateServiceSelects();
-  renderMainServicesList();
-  renderSubServicesList();
-  renderValoresTable();
+function formatValorPriceHTML(v) {
+  const billing = v.tipo_cobranca || v.billingType || 'one-time';
+  if (billing === 'one-time') {
+    const per = v.periodo_label ? `<br><small style="color:#64748b;">${escapeHTML(v.periodo_label)}</small>` : '';
+    return `<strong>${escapeHTML(formatMoneyCFA(v.preco))}</strong>${per}`;
+  }
+  if (billing === 'recurring') {
+    const ann = v.preco_anual ? `<br><small style="color:#64748b;">Anual: ${escapeHTML(formatMoneyCFA(v.preco_anual))}/mês</small>` : '';
+    return `<strong>${escapeHTML(formatMoneyCFA(v.preco_mensal))}/mês</strong>${ann}`;
+  }
+  return `<strong>${escapeHTML(v.preco_texto || 'Sob consulta')}</strong>`;
 }
 
-function renderMainServicesList() {
-  const tabsEl = $('svc-filter-tabs');
-  const listEl = $('services-list');
-  if (!listEl || !tabsEl) return;
+// ---- Dedicated Modal Controller (Ver / Editar / Criar + Protected Danger Zone) ----
+function closeSvcModal() {
+  const backdrop = $('svc-modal-backdrop');
+  if (backdrop) backdrop.classList.remove('is-open');
+  state.svcModal = { entity: '', mode: 'edit', id: '' };
+  resetDangerZone();
+}
 
-  const statuses = ['Todos', 'Publicado', 'Rascunho'];
-  const currentCat = state.svcCategory || 'Todos';
-  tabsEl.innerHTML = statuses
-    .map((st) => `<button type="button" class="filter-chip${currentCat === st ? ' is-active' : ''}" data-sstat="${escapeHTML(st)}">${escapeHTML(st)}</button>`)
-    .join('');
-  tabsEl.querySelectorAll('[data-sstat]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      state.svcCategory = btn.dataset.sstat;
-      renderMainServicesList();
-    });
-  });
+function resetDangerZone() {
+  const dz = $('svc-danger-zone');
+  const ack = $('svc-danger-ack');
+  const inp = $('svc-danger-confirm-input');
+  const btn = $('svc-danger-delete-btn');
+  if (dz) dz.open = false;
+  if (ack) ack.checked = false;
+  if (inp) inp.value = '';
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Eliminar definitivamente';
+  }
+}
 
-  const q = ($('svc-search')?.value || '').trim().toLowerCase();
-  const filtered = state.services.filter((s) => {
-    const st = s.estado || s.status || 'Publicado';
-    const matchSt = currentCat === 'Todos' || st === currentCat;
-    const hay = `${s.titulo || s.title || ''} ${s.categoria || s.category || ''} ${s.resumo_curto || s.shortDesc || ''}`.toLowerCase();
-    return matchSt && (!q || hay.includes(q));
-  });
+function syncDangerDeleteBtn() {
+  const ack = $('svc-danger-ack');
+  const typeWrap = $('svc-danger-type-wrap');
+  const inp = $('svc-danger-confirm-input');
+  const btn = $('svc-danger-delete-btn');
+  if (!btn || !ack) return;
+  const needsTyping = Boolean(typeWrap && !typeWrap.hidden);
+  const typedOk = !needsTyping || String(inp?.value || '').trim().toUpperCase() === 'ELIMINAR';
+  btn.disabled = !(ack.checked && typedOk && !state.svcSaving);
+}
 
-  if (filtered.length === 0) {
-    listEl.innerHTML = `<div class="empty-box" style="grid-column:1/-1;">Nenhum serviço principal encontrado.</div>`;
+function configureDangerZone(entity, id) {
+  const dz = $('svc-danger-zone');
+  const desc = $('svc-danger-desc');
+  const typeWrap = $('svc-danger-type-wrap');
+  if (!dz || !desc || !typeWrap) return;
+
+  resetDangerZone();
+  if (!id || (state.pgAuth && !isAccountManagerUser())) {
+    dz.hidden = true;
     return;
   }
 
-  listEl.innerHTML = filtered
-    .map((s) => {
-      const img = safeUrl(s.image || s.foto_url || '');
-      const hoverImg = safeUrl(s.hoverImage || '');
-      const st = s.estado || s.status || 'Publicado';
-      const subCount = state.subservices.filter((sub) => String(sub.servico_id) === String(s.id)).length;
-      const planCount = state.valores.filter((v) => {
-        const sub = state.subservices.find((x) => String(x.id) === String(v.sub_servico_id));
-        return sub && String(sub.servico_id) === String(s.id);
-      }).length;
-      const delivCount = Array.isArray(s.entregaveis) ? s.entregaveis.length : (Array.isArray(s.deliverables) ? s.deliverables.length : 0);
-      return `
-        <article class="item-card">
-          ${
-            img
-              ? `<div class="item-card-media">
-                   <img src="${escapeHTML(img)}" alt="${escapeHTML(s.foto_alt || s.imageAlt || s.titulo || s.title)}" loading="lazy" />
-                   <div class="item-card-badges">
-                     <span class="pill pill-gray">${escapeHTML(s.numero || s.number || '')}. ${escapeHTML(s.categoria || s.category || '')}</span>
-                     <span class="pill ${st === 'Publicado' ? 'pill-green' : 'pill-orange'}">${escapeHTML(st)}</span>
-                   </div>
-                 </div>`
-              : `<div style="padding:1rem 1.2rem 0;display:flex;justify-content:space-between;gap:0.5rem;">
-                   <span class="pill pill-gray">${escapeHTML(s.numero || s.number || '')}. ${escapeHTML(s.categoria || s.category || '')}</span>
-                   <span class="pill ${st === 'Publicado' ? 'pill-green' : 'pill-orange'}">${escapeHTML(st)}</span>
-                 </div>`
-          }
-          <div class="item-card-body">
-            <h3>${escapeHTML(s.titulo || s.title || '')}</h3>
-            <p>${escapeHTML(s.resumo_curto || s.shortDesc || '')}</p>
-            <div class="item-card-meta">
-              ${subCount} subserviço(s) · ${planCount} plano(s) · ${delivCount} entregável(is)${hoverImg ? ' · 2 fotos na Home' : ''}
+  let text = '';
+  let requireTyping = false;
+  if (entity === 'service') {
+    const s = state.services.find((x) => String(x.id) === String(id));
+    if (!s) { dz.hidden = true; return; }
+    const subs = getSubsForService(id);
+    const planCount = subs.reduce((acc, sub) => acc + getValoresForSub(sub.id).length, 0);
+    text = `Eliminar o serviço "${s.categoria || s.titulo}" apagará permanentemente${subs.length ? ` os seus ${subs.length} subserviço(s)` : ''}${planCount ? ` e ${planCount} plano(s)` : ' todos os dados associados'}.`;
+    requireTyping = true;
+  } else if (entity === 'sub') {
+    const sub = state.subservices.find((x) => String(x.id) === String(id));
+    if (!sub) { dz.hidden = true; return; }
+    const planCount = getValoresForSub(id).length;
+    text = `Eliminar o subserviço "${sub.titulo || ''}"${planCount ? ` apagará também os seus ${planCount} plano(s) de preço` : ''}.`;
+    requireTyping = planCount > 0;
+  } else if (entity === 'valor') {
+    const v = state.valores.find((x) => String(x.id) === String(id));
+    if (!v) { dz.hidden = true; return; }
+    text = `Eliminar o plano "${v.nome || ''}" removerá este preço do site.`;
+    requireTyping = false;
+  }
+
+  desc.textContent = text;
+  typeWrap.hidden = !requireTyping;
+  dz.hidden = false;
+  syncDangerDeleteBtn();
+}
+
+function buildSvcViewHTML(entity, id) {
+  if (entity === 'service') {
+    const s = state.services.find((x) => String(x.id) === String(id));
+    if (!s) return '';
+    const subs = getSubsForService(id);
+    const planCount = subs.reduce((acc, sub) => acc + getValoresForSub(sub.id).length, 0);
+    const isDraft = (s.estado || s.status) === 'Rascunho';
+    const img = safeUrl(s.foto_url || '');
+    const ent = Array.isArray(s.entregaveis) ? s.entregaveis : [];
+    return `
+      <div class="svc-view-summary">
+        <div class="svc-view-hero">
+          ${img ? `<img class="svc-view-thumb" src="${escapeHTML(img)}" alt="${escapeHTML(s.titulo || '')}" />` : ''}
+          <div class="svc-view-head-info">
+            <div class="svc-detail-badges">
+              <span class="pill pill-gray">Nº ${escapeHTML(s.numero || '01')}</span>
+              <span class="pill ${isDraft ? 'pill-orange' : 'pill-green'}">${isDraft ? 'Rascunho' : 'Publicado'}</span>
+              <span class="pill pill-blue">${subs.length} subserviço(s) · ${planCount} plano(s)</span>
+              ${s.destaque_largo ? '<span class="pill pill-sky">Destaque largo</span>' : ''}
             </div>
-            <div class="item-card-foot">
-              <button type="button" class="btn btn-outline btn-sm" data-svc-edit="${escapeHTML(String(s.id))}">Editar</button>
-              <button type="button" class="btn btn-outline btn-sm" data-svc-subs="${escapeHTML(String(s.id))}">Subserviços</button>
-              <button type="button" class="btn btn-danger btn-sm" data-svc-del="${escapeHTML(String(s.id))}">Eliminar</button>
-            </div>
+            <h4>${escapeHTML(s.titulo || s.categoria || '')}</h4>
+            <p>${escapeHTML(s.resumo_curto || 'Sem resumo curto.')}</p>
           </div>
-        </article>
+        </div>
+        <div class="svc-view-grid">
+          <div class="svc-view-field"><span class="svc-view-label">Categoria</span><div class="svc-view-value">${escapeHTML(s.categoria || '—')}</div></div>
+          <div class="svc-view-field"><span class="svc-view-label">Ordem</span><div class="svc-view-value">${escapeHTML(String(s.ordem ?? 0))}</div></div>
+          ${s.descricao_completa ? `<div class="svc-view-field is-full"><span class="svc-view-label">Descrição completa</span><div class="svc-view-value">${escapeHTML(s.descricao_completa)}</div></div>` : ''}
+          ${s.nota_planos ? `<div class="svc-view-field is-full"><span class="svc-view-label">Nota geral dos planos</span><div class="svc-view-value">${escapeHTML(s.nota_planos)}</div></div>` : ''}
+          ${ent.length ? `<div class="svc-view-field is-full"><span class="svc-view-label">Entregáveis (${ent.length})</span><ul class="svc-detail-list">${ent.map((x) => `<li>• ${escapeHTML(x)}</li>`).join('')}</ul></div>` : ''}
+        </div>
+        <div class="svc-view-foot">
+          <button type="button" class="btn btn-primary btn-sm" data-svc-switch-edit>Editar serviço</button>
+        </div>
+      </div>
+    `;
+  }
+
+  if (entity === 'sub') {
+    const sub = state.subservices.find((x) => String(x.id) === String(id));
+    if (!sub) return '';
+    const parent = state.services.find((s) => String(s.id) === String(sub.servico_id));
+    const plans = getValoresForSub(id);
+    const isDraft = (sub.estado || sub.status) === 'Rascunho';
+    const img = safeUrl(sub.foto_url || sub.image || '');
+    const ent = Array.isArray(sub.entregaveis) ? sub.entregaveis : [];
+    const exs = Array.isArray(sub.exemplos) ? sub.exemplos : [];
+    return `
+      <div class="svc-view-summary">
+        <div class="svc-view-hero">
+          ${img ? `<img class="svc-view-thumb" src="${escapeHTML(img)}" alt="${escapeHTML(sub.foto_alt || sub.titulo || '')}" />` : ''}
+          <div class="svc-view-head-info">
+            <div class="svc-detail-badges">
+              <span class="pill pill-gray">Nº ${escapeHTML(sub.numero || '01')}</span>
+              <span class="pill ${isDraft ? 'pill-orange' : 'pill-green'}">${isDraft ? 'Rascunho' : 'Publicado'}</span>
+              <span class="pill pill-blue">${plans.length} plano(s)</span>
+            </div>
+            <h4>${escapeHTML(sub.titulo || '')}</h4>
+            <p>${escapeHTML(sub.descricao_completa || sub.resumo_curto || 'Sem descrição.')}</p>
+          </div>
+        </div>
+        <div class="svc-view-grid">
+          <div class="svc-view-field"><span class="svc-view-label">Serviço principal</span><div class="svc-view-value">${escapeHTML(parent ? (parent.categoria || parent.titulo) : '—')}</div></div>
+          <div class="svc-view-field"><span class="svc-view-label">Resumo de preço</span><div class="svc-view-value">${escapeHTML(sub.preco_label || '—')}</div></div>
+          ${sub.tag_resumo ? `<div class="svc-view-field is-full"><span class="svc-view-label">Etiqueta</span><div class="svc-view-value">${escapeHTML(sub.tag_resumo)}</div></div>` : ''}
+          ${ent.length ? `<div class="svc-view-field is-full"><span class="svc-view-label">Entregáveis (${ent.length})</span><ul class="svc-detail-list">${ent.map((x) => `<li>• ${escapeHTML(x)}</li>`).join('')}</ul></div>` : ''}
+          ${exs.length ? `<div class="svc-view-field is-full"><span class="svc-view-label">Exemplos (${exs.length})</span><ul class="svc-detail-list">${exs.map((ex) => {
+            if (typeof ex === 'string') return `<li>• ${escapeHTML(ex)}</li>`;
+            const href = safeUrl(ex.url);
+            const name = escapeHTML(ex.name || '');
+            return `<li>• ${href ? `<a href="${escapeHTML(href)}" target="_blank" rel="noopener noreferrer">${name}</a>` : name}${ex.meta ? ` — ${escapeHTML(ex.meta)}` : ''}</li>`;
+          }).join('')}</ul></div>` : ''}
+        </div>
+        <div class="svc-view-foot">
+          <button type="button" class="btn btn-primary btn-sm" data-svc-switch-edit>Editar subserviço</button>
+        </div>
+      </div>
+    `;
+  }
+
+  if (entity === 'valor') {
+    const v = state.valores.find((x) => String(x.id) === String(id));
+    if (!v) return '';
+    const sub = state.subservices.find((s) => String(s.id) === String(v.sub_servico_id));
+    const billing = v.tipo_cobranca || v.billingType || 'one-time';
+    const active = v.ativo !== false;
+    const funcs = Array.isArray(v.funcionalidades) ? v.funcionalidades : [];
+    return `
+      <div class="svc-view-summary">
+        <div class="svc-view-head-info">
+          <div class="svc-detail-badges">
+            <span class="pill pill-gray">${escapeHTML(BILLING_LABELS[billing] || billing)}</span>
+            <span class="pill ${active ? 'pill-green' : 'pill-orange'}">${active ? 'Ativo' : 'Oculto'}</span>
+            ${v.destaque ? '<span class="pill pill-blue">Destaque</span>' : ''}
+          </div>
+          <h4>${escapeHTML(v.nome || '')}</h4>
+          <p>${escapeHTML(v.subtitulo || 'Sem descrição adicional.')}</p>
+        </div>
+        <div class="svc-view-grid">
+          <div class="svc-view-field"><span class="svc-view-label">Valor</span><div class="svc-view-value">${formatValorPriceHTML(v)}</div></div>
+          <div class="svc-view-field"><span class="svc-view-label">Subserviço</span><div class="svc-view-value">${escapeHTML(sub ? sub.titulo : '—')}</div></div>
+          <div class="svc-view-field"><span class="svc-view-label">Botão (CTA)</span><div class="svc-view-value">${escapeHTML(v.cta_texto || 'Pedir proposta')}</div></div>
+          <div class="svc-view-field"><span class="svc-view-label">Ordem</span><div class="svc-view-value">${escapeHTML(String(v.ordem ?? 0))}</div></div>
+          ${funcs.length ? `<div class="svc-view-field is-full"><span class="svc-view-label">Incluído (${funcs.length})</span><ul class="svc-detail-list">${funcs.map((x) => `<li>• ${escapeHTML(x)}</li>`).join('')}</ul></div>` : ''}
+        </div>
+        <div class="svc-view-foot">
+          <button type="button" class="btn btn-primary btn-sm" data-svc-switch-edit>Editar plano</button>
+        </div>
+      </div>
+    `;
+  }
+  return '';
+}
+
+function setSvcModalMode(mode) {
+  const { entity, id } = state.svcModal;
+  if (!entity) return;
+  const effectiveMode = id ? mode : 'edit';
+  state.svcModal.mode = effectiveMode;
+
+  const viewPane = $('svc-modal-view-pane');
+  const formMap = {
+    service: $('service-form'),
+    sub: $('subservice-form'),
+    valor: $('valor-form'),
+  };
+  const tabsWrap = $('svc-modal-mode-tabs');
+  if (tabsWrap) {
+    tabsWrap.hidden = !id;
+    tabsWrap.querySelectorAll('[data-svc-mode]').forEach((btn) => {
+      btn.classList.toggle('is-active', btn.dataset.svcMode === effectiveMode);
+    });
+  }
+
+  Object.entries(formMap).forEach(([k, el]) => {
+    if (el) el.hidden = !(effectiveMode === 'edit' && k === entity);
+  });
+
+  if (viewPane) {
+    if (effectiveMode === 'view' && id) {
+      viewPane.innerHTML = buildSvcViewHTML(entity, id);
+      viewPane.hidden = false;
+      viewPane.querySelector('[data-svc-switch-edit]')?.addEventListener('click', () => setSvcModalMode('edit'));
+    } else {
+      viewPane.hidden = true;
+      viewPane.innerHTML = '';
+    }
+  }
+}
+
+function openSvcModal(entity, mode = 'edit', id = '') {
+  const titles = {
+    service: id ? 'Serviço principal' : 'Novo serviço principal',
+    sub: id ? 'Subserviço' : 'Novo subserviço',
+    valor: id ? 'Plano / Preço' : 'Novo plano / preço',
+  };
+  state.svcModal = { entity, mode: id ? mode : 'edit', id: id ? String(id) : '' };
+  if ($('svc-modal-title')) $('svc-modal-title').textContent = titles[entity] || 'Detalhe';
+
+  if (entity === 'service') {
+    if (id) fillServiceForm(id);
+    else resetServiceForm();
+  } else if (entity === 'sub') {
+    if (id) fillSubServiceForm(id);
+    else resetSubServiceForm();
+  } else if (entity === 'valor') {
+    if (id) fillValorForm(id);
+    else resetValorForm();
+  }
+
+  setSvcModalMode(id ? mode : 'edit');
+  configureDangerZone(entity, id);
+  $('svc-modal-backdrop')?.classList.add('is-open');
+}
+
+async function handleDangerDelete() {
+  if (state.svcSaving) return;
+  if (!isAccountManagerUser()) {
+    showToast('Apenas Controlador Geral, Administrador ou IT / Software podem eliminar.', true);
+    return;
+  }
+  const { entity, id } = state.svcModal;
+  if (!entity || !id) return;
+
+  const btn = $('svc-danger-delete-btn');
+  state.svcSaving = true;
+  if (btn) { btn.disabled = true; btn.textContent = 'A eliminar...'; }
+
+  try {
+    if (entity === 'service') {
+      await svcRequest(`/api/admin/servicos/${encodeURIComponent(id)}`, 'DELETE');
+      const removedSubIds = new Set(getSubsForService(id).map((sub) => String(sub.id)));
+      state.services = state.services.filter((s) => String(s.id) !== String(id));
+      state.subservices = state.subservices.filter((sub) => !removedSubIds.has(String(sub.id)));
+      state.valores = state.valores.filter((v) => !removedSubIds.has(String(v.sub_servico_id)));
+      if (String(state.selectedServiceId) === String(id)) {
+        state.selectedServiceId = '';
+        state.selectedSubId = '';
+        state.showSubPrices = false;
+      }
+      showToast('Serviço eliminado.');
+    } else if (entity === 'sub') {
+      await svcRequest(`/api/admin/servicos-sub/${encodeURIComponent(id)}`, 'DELETE');
+      state.subservices = state.subservices.filter((sub) => String(sub.id) !== String(id));
+      state.valores = state.valores.filter((v) => String(v.sub_servico_id) !== String(id));
+      if (String(state.selectedSubId) === String(id)) {
+        state.selectedSubId = '';
+        state.showSubPrices = false;
+      }
+      showToast('Subserviço eliminado.');
+    } else if (entity === 'valor') {
+      await svcRequest(`/api/admin/servicos-valores/${encodeURIComponent(id)}`, 'DELETE');
+      state.valores = state.valores.filter((v) => String(v.id) !== String(id));
+      showToast('Plano eliminado.');
+    }
+    closeSvcModal();
+    renderServices();
+    renderOverview();
+  } catch (err) {
+    showToast(err.message || 'Não foi possível eliminar.', true);
+    if (btn) { btn.textContent = 'Eliminar definitivamente'; }
+    syncDangerDeleteBtn();
+  } finally {
+    state.svcSaving = false;
+  }
+}
+
+// ---- Render 4 Coordinated Sections ----
+function renderServices() {
+  syncSvcSelection();
+  populateServiceSelects();
+  renderMainServicesSection();
+  renderSubServicesSection();
+  renderSubDetailSection();
+  renderValoresSection();
+}
+
+function renderMainServicesSection() {
+  const listEl = $('services-list');
+  const countEl = $('svc-main-count');
+  if (!listEl) return;
+
+  if (countEl) countEl.textContent = `(${state.services.length})`;
+
+  if (!state.services.length) {
+    listEl.innerHTML = `<div class="svc-empty">Nenhum serviço criado. Clique em <strong>+ Novo Serviço</strong> para começar.</div>`;
+    return;
+  }
+
+  listEl.innerHTML = state.services
+    .map((s) => {
+      const id = String(s.id);
+      const isActive = id === String(state.selectedServiceId);
+      const subs = getSubsForService(id);
+      const planCount = subs.reduce((acc, sub) => acc + getValoresForSub(sub.id).length, 0);
+      const isDraft = (s.estado || s.status) === 'Rascunho';
+      return `
+        <div class="svc-select-card${isActive ? ' is-active' : ''}" role="tab" tabindex="0" aria-selected="${isActive}" data-action="select-service" data-id="${escapeHTML(id)}">
+          <div class="svc-select-top">
+            <span>${escapeHTML(s.numero || '01')}</span>
+            <span class="svc-dot${isDraft ? ' is-draft' : ''}" title="${isDraft ? 'Rascunho' : 'Publicado'}"></span>
+          </div>
+          <div class="svc-select-name" title="${escapeHTML(s.titulo || s.categoria || '')}">${escapeHTML(s.categoria || s.titulo || '')}</div>
+          <div class="svc-select-bottom">
+            <span class="svc-select-meta">${subs.length} sub · ${planCount} planos</span>
+            <button type="button" class="svc-card-edit-btn" data-action="open-service-modal" data-id="${escapeHTML(id)}" title="Ver ou editar ${escapeHTML(s.categoria || 'serviço')}" aria-label="Ver ou editar ${escapeHTML(s.categoria || 'serviço')}">
+              ${EDIT_ICON_SVG}
+            </button>
+          </div>
+        </div>
       `;
     })
     .join('');
-
-  listEl.querySelectorAll('[data-svc-edit]').forEach((b) => b.addEventListener('click', () => editService(b.dataset.svcEdit)));
-  listEl.querySelectorAll('[data-svc-subs]').forEach((b) => {
-    b.addEventListener('click', () => {
-      state.svcSubParentFilter = b.dataset.svcSubs;
-      switchServiceSubTab('sub');
-      renderSubServicesList();
-    });
-  });
-  listEl.querySelectorAll('[data-svc-del]').forEach((b) => b.addEventListener('click', () => deleteService(b.dataset.svcDel)));
 }
 
+function renderSubServicesSection() {
+  const secEl = $('svc-sec-sub');
+  const headingEl = $('svc-sub-heading');
+  const listEl = $('subservices-list');
+  const hintEl = $('svc-sub-hint');
+  const newBtn = $('new-subservice-btn');
+  if (!secEl || !listEl) return;
+
+  const activeSvc = getSelectedService();
+  secEl.hidden = !activeSvc;
+  if (!activeSvc) return;
+
+  const subs = getSubsForService(activeSvc.id);
+  if (headingEl) {
+    headingEl.innerHTML = `Subserviços de ${escapeHTML(activeSvc.categoria || activeSvc.titulo || '')} <span class="svc-sec-sub">(${subs.length})</span>`;
+  }
+  if (newBtn) newBtn.disabled = !activeSvc;
+
+  if (!subs.length) {
+    listEl.innerHTML = `<div class="svc-empty">Sem subserviços neste serviço. Clique em <strong>+ Novo Subserviço</strong> para adicionar.</div>`;
+    if (hintEl) hintEl.hidden = true;
+    return;
+  }
+
+  if (hintEl) hintEl.hidden = Boolean(state.selectedSubId);
+
+  listEl.innerHTML = subs
+    .map((sub) => {
+      const id = String(sub.id);
+      const isActive = id === String(state.selectedSubId);
+      const img = safeUrl(sub.foto_url || sub.image || '');
+      const planCount = getValoresForSub(id).length;
+      const isDraft = (sub.estado || sub.status) === 'Rascunho';
+      return `
+        <button type="button" class="svc-sub-card${isActive ? ' is-active' : ''}" data-action="select-sub" data-id="${escapeHTML(id)}" aria-pressed="${isActive}">
+          <div class="svc-sub-thumb">
+            ${img ? `<img src="${escapeHTML(img)}" alt="${escapeHTML(sub.foto_alt || sub.titulo || '')}" loading="lazy" />` : escapeHTML(sub.numero || '—')}
+          </div>
+          <div class="svc-sub-info">
+            <div class="svc-sub-title">${escapeHTML(sub.numero || '')}. ${escapeHTML(sub.titulo || '')}</div>
+            <div class="svc-sub-meta">
+              <span class="svc-dot${isDraft ? ' is-draft' : ''}"></span>
+              <span>${planCount} ${planCount === 1 ? 'plano' : 'planos'}</span>
+            </div>
+          </div>
+        </button>
+      `;
+    })
+    .join('');
+}
+
+function renderSubDetailSection() {
+  const secEl = $('svc-sec-detail');
+  const headingEl = $('svc-detail-heading');
+  const bodyEl = $('svc-sub-detail-body');
+  const toggleBtn = $('toggle-sub-prices-btn');
+  if (!secEl || !bodyEl) return;
+
+  const sub = getSelectedSub();
+  secEl.hidden = !sub;
+  if (!sub) return;
+
+  const plans = getValoresForSub(sub.id);
+  const img = safeUrl(sub.foto_url || sub.image || '');
+  const isDraft = (sub.estado || sub.status) === 'Rascunho';
+  const ent = Array.isArray(sub.entregaveis) ? sub.entregaveis : (Array.isArray(sub.deliverables) ? sub.deliverables : []);
+  const exs = Array.isArray(sub.exemplos) ? sub.exemplos : (Array.isArray(sub.examples) ? sub.examples : []);
+
+  if (headingEl) headingEl.textContent = `Detalhes — ${sub.titulo || ''}`;
+  if (toggleBtn) {
+    toggleBtn.textContent = state.showSubPrices ? `Ocultar preços (${plans.length})` : `Ver preços (${plans.length})`;
+    toggleBtn.setAttribute('aria-expanded', String(Boolean(state.showSubPrices)));
+    toggleBtn.classList.toggle('btn-primary', !state.showSubPrices);
+    toggleBtn.classList.toggle('btn-outline', state.showSubPrices);
+  }
+
+  bodyEl.innerHTML = `
+    <div class="svc-detail-layout">
+      <div class="svc-detail-media">
+        ${img ? `<img src="${escapeHTML(img)}" alt="${escapeHTML(sub.foto_alt || sub.titulo || '')}" />` : 'Sem fotografia'}
+      </div>
+      <div class="svc-detail-body">
+        <div class="svc-detail-badges">
+          <span class="pill pill-gray">Nº ${escapeHTML(sub.numero || '01')}</span>
+          <span class="pill ${isDraft ? 'pill-orange' : 'pill-green'}">${isDraft ? 'Rascunho' : 'Publicado'}</span>
+          <span class="pill pill-blue">${plans.length} ${plans.length === 1 ? 'plano' : 'planos'}</span>
+          ${sub.tag_resumo ? `<span class="pill pill-gray">${escapeHTML(sub.tag_resumo)}</span>` : ''}
+          ${sub.preco_label ? `<span class="pill pill-gray">${escapeHTML(sub.preco_label)}</span>` : ''}
+        </div>
+        <h3>${escapeHTML(sub.titulo || '')}</h3>
+        <p class="svc-detail-desc">${escapeHTML(sub.descricao_completa || sub.resumo_curto || 'Sem descrição.')}</p>
+        ${
+          ent.length || exs.length
+            ? `<div class="svc-detail-cols">
+                ${
+                  ent.length
+                    ? `<div class="svc-detail-box">
+                         <h4>Entregáveis (${ent.length})</h4>
+                         <ul class="svc-detail-list">${ent.slice(0, 6).map((x) => `<li>• ${escapeHTML(x)}</li>`).join('')}</ul>
+                       </div>`
+                    : ''
+                }
+                ${
+                  exs.length
+                    ? `<div class="svc-detail-box">
+                         <h4>Exemplos (${exs.length})</h4>
+                         <ul class="svc-detail-list">
+                           ${exs.slice(0, 4).map((ex) => {
+                             if (typeof ex === 'string') return `<li>• ${escapeHTML(ex)}</li>`;
+                             const href = safeUrl(ex.url);
+                             const name = escapeHTML(ex.name || '');
+                             return `<li>• ${href ? `<a href="${escapeHTML(href)}" target="_blank" rel="noopener noreferrer">${name}</a>` : name}${ex.meta ? ` — ${escapeHTML(ex.meta)}` : ''}</li>`;
+                           }).join('')}
+                         </ul>
+                       </div>`
+                    : ''
+                }
+              </div>`
+            : ''
+        }
+      </div>
+    </div>
+  `;
+}
+
+function renderValoresSection() {
+  const secEl = $('svc-sec-valores');
+  const headingEl = $('svc-val-heading');
+  const tbody = $('valores-table-body');
+  if (!secEl || !tbody) return;
+
+  const sub = getSelectedSub();
+  secEl.hidden = !(sub && state.showSubPrices);
+  if (!sub || !state.showSubPrices) return;
+
+  const valores = getValoresForSub(sub.id);
+  if (headingEl) {
+    headingEl.innerHTML = `Preços de ${escapeHTML(sub.titulo || '')} <span class="svc-sec-sub">(${valores.length})</span>`;
+  }
+
+  if (!valores.length) {
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:1.4rem;color:#64748b;">Nenhum plano registado neste subserviço. Clique em <strong>+ Novo Plano</strong>.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = valores
+    .map((v) => {
+      const billing = v.tipo_cobranca || v.billingType || 'one-time';
+      const active = v.ativo !== false;
+      const funcs = Array.isArray(v.funcionalidades) ? v.funcionalidades.length : (Array.isArray(v.features) ? v.features.length : 0);
+      return `
+        <tr>
+          <td>
+            <strong>${escapeHTML(v.nome || '')}</strong>
+            ${v.destaque ? ' <span class="pill pill-blue" style="margin-left:4px;">Destaque</span>' : ''}
+            ${v.tag ? `<br><small style="color:#64748b;">${escapeHTML(v.tag)}</small>` : ''}
+          </td>
+          <td><span class="pill pill-gray">${escapeHTML(BILLING_LABELS[billing] || billing)}</span></td>
+          <td>${formatValorPriceHTML(v)}</td>
+          <td><span style="font-size:0.78rem;color:#53647d;">${funcs} item(ns)</span></td>
+          <td><span class="pill ${active ? 'pill-green' : 'pill-orange'}">${active ? 'Ativo' : 'Oculto'}</span></td>
+          <td>
+            <button type="button" class="btn btn-outline btn-sm" data-action="open-valor-modal" data-id="${escapeHTML(String(v.id))}">Ver / Editar</button>
+          </td>
+        </tr>
+      `;
+    })
+    .join('');
+}
+
+// ---- Main Service Form ----
 function resetServiceForm() {
-  const form = $('service-form');
-  if (form) form.reset();
+  $('service-form')?.reset();
   if ($('svc-id')) $('svc-id').value = '';
-  if ($('service-form-title')) $('service-form-title').textContent = 'Novo serviço principal';
   if ($('svc-number')) $('svc-number').value = String(state.services.length + 1).padStart(2, '0');
   if ($('svc-order')) $('svc-order').value = String(state.services.length + 1);
   if ($('svc-status')) $('svc-status').value = 'Publicado';
   if ($('svc-image-file')) $('svc-image-file').value = '';
-  if ($('svc-preview')) {
-    $('svc-preview').hidden = true;
-    $('svc-preview').removeAttribute('src');
-  }
-  if ($('svc-remove-photo-btn')) $('svc-remove-photo-btn').hidden = true;
+  setFormPreview('svc', '');
   state.svcRemovePhoto = false;
 }
 
-function editService(id) {
+function fillServiceForm(id) {
   const s = state.services.find((item) => String(item.id) === String(id));
   if (!s) return;
-  $('service-form-panel').hidden = false;
-  $('service-form-title').textContent = 'Editar serviço principal';
   $('svc-id').value = String(s.id);
   $('svc-number').value = s.numero || s.number || '';
   $('svc-category').value = s.categoria || s.category || '';
@@ -994,283 +1496,121 @@ function editService(id) {
   $('svc-short').value = s.resumo_curto || s.shortDesc || '';
   $('svc-full').value = s.descricao_completa || s.fullDesc || '';
   $('svc-note').value = s.nota_planos || s.note || '';
-  const ent = Array.isArray(s.entregaveis) ? s.entregaveis : (Array.isArray(s.deliverables) ? s.deliverables : []);
-  $('svc-deliverables').value = ent.join('\n');
+  $('svc-deliverables').value = (Array.isArray(s.entregaveis) ? s.entregaveis : []).join('\n');
   $('svc-wide').checked = Boolean(s.destaque_largo ?? s.featuredWide);
   if ($('svc-image-file')) $('svc-image-file').value = '';
   state.svcRemovePhoto = false;
-  const imgUrl = safeUrl(s.foto_url || '');
-  if (imgUrl && $('svc-preview')) {
-    $('svc-preview').src = imgUrl;
-    $('svc-preview').hidden = false;
-    if ($('svc-remove-photo-btn')) $('svc-remove-photo-btn').hidden = false;
-  } else {
-    if ($('svc-preview')) {
-      $('svc-preview').hidden = true;
-      $('svc-preview').removeAttribute('src');
-    }
-    if ($('svc-remove-photo-btn')) $('svc-remove-photo-btn').hidden = true;
-  }
-  $('service-form-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  setFormPreview('svc', s.foto_url || '');
 }
 
 async function handleServiceSubmit(e) {
   e.preventDefault();
-  if (!canManageAccounts()) {
+  if (state.svcSaving) return;
+  if (!isAccountManagerUser()) {
     showToast('Apenas Controlador Geral, Administrador ou IT / Software podem alterar serviços.', true);
     return;
   }
   const btn = $('svc-save-btn');
   const existingId = $('svc-id').value.trim();
-  const numero = $('svc-number').value.trim() || '01';
   const categoria = $('svc-category').value.trim();
   const titulo = $('svc-title').value.trim();
-  const ordem = $('svc-order').value || '0';
-  const estado = $('svc-status').value === 'Rascunho' ? 'Rascunho' : 'Publicado';
   const resumoCurto = $('svc-short').value.trim();
-  const descricaoCompleta = $('svc-full').value.trim();
-  const notaPlanos = $('svc-note').value.trim();
-  const entregaveis = $('svc-deliverables').value;
-  const destaqueLargo = $('svc-wide').checked;
-  const fileInput = $('svc-image-file');
-
   if (categoria.length < 2 || titulo.length < 2 || resumoCurto.length < 5) {
     showToast('Preencha categoria, título e resumo curto do serviço.', true);
     return;
   }
 
   const fd = new FormData();
-  fd.append('numero', numero);
+  fd.append('numero', $('svc-number').value.trim() || '01');
   fd.append('categoria', categoria);
   fd.append('titulo', titulo);
-  fd.append('ordem', ordem);
-  fd.append('estado', estado);
+  fd.append('ordem', $('svc-order').value || '0');
+  fd.append('estado', $('svc-status').value === 'Rascunho' ? 'Rascunho' : 'Publicado');
   fd.append('resumo_curto', resumoCurto);
-  fd.append('descricao_completa', descricaoCompleta);
-  fd.append('nota_planos', notaPlanos);
-  fd.append('entregaveis_texto', entregaveis);
-  fd.append('destaque_largo', destaqueLargo ? 'true' : 'false');
+  fd.append('descricao_completa', $('svc-full').value.trim());
+  fd.append('nota_planos', $('svc-note').value.trim());
+  fd.append('entregaveis_texto', $('svc-deliverables').value);
+  fd.append('destaque_largo', $('svc-wide').checked ? 'true' : 'false');
   if (state.svcRemovePhoto) fd.append('remover_foto', 'true');
-  if (fileInput && fileInput.files && fileInput.files[0]) {
-    fd.append('foto', fileInput.files[0]);
-  }
+  const file = $('svc-image-file')?.files?.[0];
+  if (file) fd.append('foto', file);
 
+  state.svcSaving = true;
   btn.disabled = true;
   btn.textContent = 'A guardar...';
   try {
-    const url = existingId ? `/api/admin/servicos/${encodeURIComponent(existingId)}` : '/api/admin/servicos';
-    const method = existingId ? 'PATCH' : 'POST';
-    const res = await fetch(url, {
-      method,
-      credentials: 'include',
-      headers: { 'X-Requested-With': 'GSTech' },
-      body: fd,
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok || !data.ok) {
-      throw new Error(data.error || 'Não foi possível guardar o serviço.');
+    const data = await svcRequest(
+      existingId ? `/api/admin/servicos/${encodeURIComponent(existingId)}` : '/api/admin/servicos',
+      existingId ? 'PATCH' : 'POST',
+      fd,
+      true
+    );
+    if (data.servico) {
+      upsertLocalItem(state.services, data.servico);
+      if (!existingId) {
+        state.selectedServiceId = String(data.servico.id);
+        state.selectedSubId = '';
+        state.showSubPrices = false;
+      }
     }
-    showToast(existingId ? 'Serviço atualizado com sucesso.' : 'Serviço criado com sucesso.');
-    $('service-form-panel').hidden = true;
-    resetServiceForm();
-    await loadServicosFromDb();
+    showToast(existingId ? 'Serviço atualizado.' : 'Serviço criado.');
+    closeSvcModal();
     renderServices();
     renderOverview();
   } catch (err) {
-    showToast(err.message || 'Erro ao guardar serviço.', true);
+    showToast(err.message, true);
   } finally {
+    state.svcSaving = false;
     btn.disabled = false;
     btn.textContent = 'Guardar Serviço';
   }
 }
 
-function deleteService(id) {
-  const s = state.services.find((item) => String(item.id) === String(id));
-  if (!s) return;
-  const subCount = state.subservices.filter((sub) => String(sub.servico_id) === String(id)).length;
-  openModal(
-    'Eliminar serviço principal',
-    `<p>Tem a certeza de que pretende eliminar <strong>${escapeHTML(s.titulo || s.title)}</strong>${subCount ? ` e os seus <strong>${subCount} subserviço(s)</strong> e planos associados` : ''}?</p>`,
-    `
-      <button type="button" class="btn btn-outline btn-sm" id="modal-cancel">Cancelar</button>
-      <button type="button" class="btn btn-danger btn-sm" id="modal-confirm">Eliminar</button>
-    `
-  );
-  $('modal-cancel').addEventListener('click', closeModal);
-  $('modal-confirm').addEventListener('click', async () => {
-    try {
-      const res = await fetch(`/api/admin/servicos/${encodeURIComponent(id)}`, {
-        method: 'DELETE',
-        credentials: 'include',
-        headers: { 'X-Requested-With': 'GSTech' },
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.ok) throw new Error(data.error || 'Não foi possível eliminar o serviço.');
-      closeModal();
-      showToast('Serviço eliminado.');
-      await loadServicosFromDb();
-      renderServices();
-      renderOverview();
-    } catch (err) {
-      showToast(err.message || 'Erro ao eliminar serviço.', true);
-    }
-  });
-}
-
-function renderSubServicesList() {
-  const tabsEl = $('sub-parent-filter-tabs');
-  const listEl = $('subservices-list');
-  if (!listEl || !tabsEl) return;
-
-  const currentParent = state.svcSubParentFilter || 'Todos';
-  tabsEl.innerHTML = [
-    `<button type="button" class="filter-chip${currentParent === 'Todos' ? ' is-active' : ''}" data-subpar="Todos">Todos (${state.subservices.length})</button>`,
-    ...state.services.map((s) => {
-      const count = state.subservices.filter((sub) => String(sub.servico_id) === String(s.id)).length;
-      return `<button type="button" class="filter-chip${String(currentParent) === String(s.id) ? ' is-active' : ''}" data-subpar="${escapeHTML(String(s.id))}">${escapeHTML(s.categoria || s.category || s.titulo)} (${count})</button>`;
-    }),
-  ].join('');
-  tabsEl.querySelectorAll('[data-subpar]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      state.svcSubParentFilter = btn.dataset.subpar;
-      renderSubServicesList();
-    });
-  });
-
-  const q = ($('sub-search')?.value || '').trim().toLowerCase();
-  const serviceById = new Map(state.services.map((s) => [String(s.id), s]));
-  const filtered = state.subservices.filter((sub) => {
-    const matchPar = currentParent === 'Todos' || String(sub.servico_id) === String(currentParent);
-    const parent = serviceById.get(String(sub.servico_id));
-    const hay = `${sub.titulo || sub.title || ''} ${sub.resumo_curto || sub.shortDesc || ''} ${parent?.categoria || ''}`.toLowerCase();
-    return matchPar && (!q || hay.includes(q));
-  });
-
-  if (filtered.length === 0) {
-    listEl.innerHTML = `<div class="empty-box" style="grid-column:1/-1;">Nenhum subserviço encontrado. Clique em <strong>+ Novo Subserviço</strong> para adicionar.</div>`;
-    return;
-  }
-
-  listEl.innerHTML = filtered
-    .map((sub) => {
-      const parent = serviceById.get(String(sub.servico_id));
-      const parentName = parent ? (parent.categoria || parent.category || parent.titulo) : 'Serviço';
-      const img = safeUrl(sub.foto_url || sub.image || '');
-      const st = sub.estado || sub.status || 'Publicado';
-      const planCount = state.valores.filter((v) => String(v.sub_servico_id) === String(sub.id)).length;
-      return `
-        <article class="item-card">
-          ${
-            img
-              ? `<div class="item-card-media">
-                   <img src="${escapeHTML(img)}" alt="${escapeHTML(sub.foto_alt || sub.imageAlt || sub.titulo)}" loading="lazy" />
-                   <div class="item-card-badges">
-                     <span class="pill pill-gray">${escapeHTML(parentName)}</span>
-                     <span class="pill ${st === 'Publicado' ? 'pill-green' : 'pill-orange'}">${escapeHTML(st)}</span>
-                   </div>
-                 </div>`
-              : `<div style="padding:1rem 1.2rem 0;display:flex;justify-content:space-between;gap:0.5rem;">
-                   <span class="pill pill-gray">${escapeHTML(parentName)}</span>
-                   <span class="pill ${st === 'Publicado' ? 'pill-green' : 'pill-orange'}">${escapeHTML(st)}</span>
-                 </div>`
-          }
-          <div class="item-card-body">
-            <h3>${escapeHTML(sub.numero || '')} · ${escapeHTML(sub.titulo || sub.title || '')}</h3>
-            <p>${escapeHTML(sub.resumo_curto || sub.shortDesc || '')}</p>
-            <div class="item-card-meta">
-              ${planCount} plano(s) de pagamento${sub.preco_label ? ` · ${escapeHTML(sub.preco_label)}` : ''}
-            </div>
-            <div class="item-card-foot">
-              <button type="button" class="btn btn-outline btn-sm" data-sub-edit="${escapeHTML(String(sub.id))}">Editar</button>
-              <button type="button" class="btn btn-outline btn-sm" data-sub-plans="${escapeHTML(String(sub.id))}">Planos (${planCount})</button>
-              <button type="button" class="btn btn-danger btn-sm" data-sub-del="${escapeHTML(String(sub.id))}">Eliminar</button>
-            </div>
-          </div>
-        </article>
-      `;
-    })
-    .join('');
-
-  listEl.querySelectorAll('[data-sub-edit]').forEach((b) => b.addEventListener('click', () => editSubService(b.dataset.subEdit)));
-  listEl.querySelectorAll('[data-sub-plans]').forEach((b) => {
-    b.addEventListener('click', () => {
-      state.svcValSubFilter = b.dataset.subPlans;
-      switchServiceSubTab('valores');
-      populateServiceSelects();
-      renderValoresTable();
-    });
-  });
-  listEl.querySelectorAll('[data-sub-del]').forEach((b) => b.addEventListener('click', () => deleteSubService(b.dataset.subDel)));
-}
-
+// ---- Subservice Form ----
 function resetSubServiceForm() {
-  const form = $('subservice-form');
-  if (form) form.reset();
+  $('subservice-form')?.reset();
   populateServiceSelects();
   if ($('sub-id')) $('sub-id').value = '';
-  if ($('subservice-form-title')) $('subservice-form-title').textContent = 'Novo subserviço';
-  if ($('sub-parent') && state.svcSubParentFilter && state.svcSubParentFilter !== 'Todos') {
-    $('sub-parent').value = String(state.svcSubParentFilter);
-  }
-  if ($('sub-number')) $('sub-number').value = String(state.subservices.length + 1).padStart(2, '0');
-  if ($('sub-order')) $('sub-order').value = String(state.subservices.length + 1);
+  if ($('sub-parent') && state.selectedServiceId) $('sub-parent').value = String(state.selectedServiceId);
+  const siblings = getSubsForService(state.selectedServiceId);
+  if ($('sub-number')) $('sub-number').value = String(siblings.length + 1).padStart(2, '0');
+  if ($('sub-order')) $('sub-order').value = String(siblings.length + 1);
   if ($('sub-status')) $('sub-status').value = 'Publicado';
   if ($('sub-image-file')) $('sub-image-file').value = '';
-  if ($('sub-preview')) {
-    $('sub-preview').hidden = true;
-    $('sub-preview').removeAttribute('src');
-  }
-  if ($('sub-remove-photo-btn')) $('sub-remove-photo-btn').hidden = true;
+  setFormPreview('sub', '');
   state.subRemovePhoto = false;
 }
 
-function editSubService(id) {
+function fillSubServiceForm(id) {
   const sub = state.subservices.find((item) => String(item.id) === String(id));
   if (!sub) return;
   populateServiceSelects();
-  $('subservice-form-panel').hidden = false;
-  $('subservice-form-title').textContent = 'Editar subserviço';
   $('sub-id').value = String(sub.id);
   $('sub-parent').value = String(sub.servico_id || '');
-  $('sub-number').value = sub.numero || sub.number || '';
-  $('sub-title').value = sub.titulo || sub.title || '';
-  $('sub-tag').value = sub.tag_resumo || sub.summaryTag || '';
-  $('sub-price-label').value = sub.preco_label || sub.priceLabel || '';
+  $('sub-number').value = sub.numero || '';
+  $('sub-title').value = sub.titulo || '';
+  $('sub-tag').value = sub.tag_resumo || '';
+  $('sub-price-label').value = sub.preco_label || '';
   $('sub-order').value = String(sub.ordem ?? 1);
-  $('sub-status').value = sub.estado || sub.status || 'Publicado';
-  $('sub-short').value = sub.resumo_curto || sub.shortDesc || '';
-  $('sub-full').value = sub.descricao_completa || sub.fullDesc || '';
-  const ent = Array.isArray(sub.entregaveis) ? sub.entregaveis : (Array.isArray(sub.deliverables) ? sub.deliverables : []);
-  $('sub-deliverables').value = ent.join('\n');
-  const exs = Array.isArray(sub.exemplos) ? sub.exemplos : (Array.isArray(sub.examples) ? sub.examples : []);
+  $('sub-status').value = sub.estado || 'Publicado';
+  $('sub-short').value = sub.resumo_curto || '';
+  $('sub-full').value = sub.descricao_completa || '';
+  $('sub-deliverables').value = (Array.isArray(sub.entregaveis) ? sub.entregaveis : []).join('\n');
+  const exs = Array.isArray(sub.exemplos) ? sub.exemplos : [];
   $('sub-examples').value = exs
-    .map((ex) => {
-      if (typeof ex === 'string') return ex;
-      return [ex.name || '', ex.meta || '', ex.url || '', ex.cta || ''].join(' | ').replace(/(\s*\|\s*)+$/, '');
-    })
+    .map((ex) => (typeof ex === 'string' ? ex : [ex.name || '', ex.meta || '', ex.url || '', ex.cta || ''].join(' | ').replace(/(\s*\|\s*)+$/, '')))
     .filter(Boolean)
     .join('\n');
-  $('sub-alt').value = sub.foto_alt || sub.imageAlt || '';
+  $('sub-alt').value = sub.foto_alt || '';
   if ($('sub-image-file')) $('sub-image-file').value = '';
   state.subRemovePhoto = false;
-  const imgUrl = safeUrl(sub.foto_url || sub.image || '');
-  if (imgUrl && $('sub-preview')) {
-    $('sub-preview').src = imgUrl;
-    $('sub-preview').hidden = false;
-    if ($('sub-remove-photo-btn')) $('sub-remove-photo-btn').hidden = false;
-  } else {
-    if ($('sub-preview')) {
-      $('sub-preview').hidden = true;
-      $('sub-preview').removeAttribute('src');
-    }
-    if ($('sub-remove-photo-btn')) $('sub-remove-photo-btn').hidden = true;
-  }
-  $('subservice-form-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  setFormPreview('sub', sub.foto_url || sub.image || '');
 }
 
 async function handleSubServiceSubmit(e) {
   e.preventDefault();
-  if (!canManageAccounts()) {
+  if (state.svcSaving) return;
+  if (!isAccountManagerUser()) {
     showToast('Apenas Controlador Geral, Administrador ou IT / Software podem alterar subserviços.', true);
     return;
   }
@@ -1279,9 +1619,8 @@ async function handleSubServiceSubmit(e) {
   const servicoId = $('sub-parent').value.trim();
   const titulo = $('sub-title').value.trim();
   const resumoCurto = $('sub-short').value.trim();
-
   if (!servicoId || titulo.length < 2 || resumoCurto.length < 5) {
-    showToast('Selecione o serviço principal e preencha o título e resumo curto.', true);
+    showToast('Selecione o serviço principal e preencha título e resumo curto.', true);
     return;
   }
 
@@ -1299,191 +1638,80 @@ async function handleSubServiceSubmit(e) {
   fd.append('exemplos_texto', $('sub-examples').value);
   fd.append('foto_alt', $('sub-alt').value.trim());
   if (state.subRemovePhoto) fd.append('remover_foto', 'true');
-  const fileInput = $('sub-image-file');
-  if (fileInput && fileInput.files && fileInput.files[0]) {
-    fd.append('foto', fileInput.files[0]);
-  }
+  const file = $('sub-image-file')?.files?.[0];
+  if (file) fd.append('foto', file);
 
+  state.svcSaving = true;
   btn.disabled = true;
   btn.textContent = 'A guardar...';
   try {
-    const url = existingId ? `/api/admin/servicos-sub/${encodeURIComponent(existingId)}` : '/api/admin/servicos-sub';
-    const method = existingId ? 'PATCH' : 'POST';
-    const res = await fetch(url, {
-      method,
-      credentials: 'include',
-      headers: { 'X-Requested-With': 'GSTech' },
-      body: fd,
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok || !data.ok) {
-      throw new Error(data.error || 'Não foi possível guardar o subserviço.');
+    const data = await svcRequest(
+      existingId ? `/api/admin/servicos-sub/${encodeURIComponent(existingId)}` : '/api/admin/servicos-sub',
+      existingId ? 'PATCH' : 'POST',
+      fd,
+      true
+    );
+    if (data.subservico) {
+      upsertLocalItem(state.subservices, data.subservico);
+      state.selectedServiceId = String(data.subservico.servico_id || servicoId);
+      state.selectedSubId = String(data.subservico.id);
     }
-    showToast(existingId ? 'Subserviço atualizado com sucesso.' : 'Subserviço criado com sucesso.');
-    $('subservice-form-panel').hidden = true;
-    resetSubServiceForm();
-    await loadServicosFromDb();
+    showToast(existingId ? 'Subserviço atualizado.' : 'Subserviço criado.');
+    closeSvcModal();
     renderServices();
   } catch (err) {
-    showToast(err.message || 'Erro ao guardar subserviço.', true);
+    showToast(err.message, true);
   } finally {
+    state.svcSaving = false;
     btn.disabled = false;
     btn.textContent = 'Guardar Subserviço';
   }
 }
 
-function deleteSubService(id) {
-  const sub = state.subservices.find((item) => String(item.id) === String(id));
-  if (!sub) return;
-  const planCount = state.valores.filter((v) => String(v.sub_servico_id) === String(id)).length;
-  openModal(
-    'Eliminar subserviço',
-    `<p>Tem a certeza de que pretende eliminar <strong>${escapeHTML(sub.titulo || sub.title)}</strong>${planCount ? ` e os seus <strong>${planCount} plano(s)</strong> associados` : ''}?</p>`,
-    `
-      <button type="button" class="btn btn-outline btn-sm" id="modal-cancel">Cancelar</button>
-      <button type="button" class="btn btn-danger btn-sm" id="modal-confirm">Eliminar</button>
-    `
-  );
-  $('modal-cancel').addEventListener('click', closeModal);
-  $('modal-confirm').addEventListener('click', async () => {
-    try {
-      const res = await fetch(`/api/admin/servicos-sub/${encodeURIComponent(id)}`, {
-        method: 'DELETE',
-        credentials: 'include',
-        headers: { 'X-Requested-With': 'GSTech' },
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.ok) throw new Error(data.error || 'Não foi possível eliminar o subserviço.');
-      closeModal();
-      showToast('Subserviço eliminado.');
-      await loadServicosFromDb();
-      renderServices();
-    } catch (err) {
-      showToast(err.message || 'Erro ao eliminar subserviço.', true);
-    }
-  });
-}
-
-function renderValoresTable() {
-  const tbody = $('valores-table-body');
-  if (!tbody) return;
-
-  const subFilter = state.svcValSubFilter || 'Todos';
-  const q = ($('val-search')?.value || '').trim().toLowerCase();
-  const serviceById = new Map(state.services.map((s) => [String(s.id), s]));
-  const subById = new Map(state.subservices.map((sub) => [String(sub.id), sub]));
-
-  const filtered = state.valores.filter((v) => {
-    const matchSub = subFilter === 'Todos' || String(v.sub_servico_id) === String(subFilter);
-    const sub = subById.get(String(v.sub_servico_id));
-    const parent = sub ? serviceById.get(String(sub.servico_id)) : null;
-    const hay = `${v.nome || ''} ${v.tag || ''} ${v.subtitulo || ''} ${sub?.titulo || ''} ${parent?.categoria || ''}`.toLowerCase();
-    return matchSub && (!q || hay.includes(q));
-  });
-
-  if (filtered.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:2rem;color:#64748b;">Nenhum plano encontrado para este filtro.</td></tr>`;
-    return;
-  }
-
-  const billingLabels = {
-    'one-time': 'Único',
-    recurring: 'Recorrente',
-    custom: 'Sob consulta',
-  };
-
-  tbody.innerHTML = filtered
-    .map((v) => {
-      const sub = subById.get(String(v.sub_servico_id));
-      const parent = sub ? serviceById.get(String(sub.servico_id)) : null;
-      const billing = v.tipo_cobranca || v.billingType || 'one-time';
-      let priceHtml = 'Sob consulta';
-      if (billing === 'one-time') {
-        priceHtml = `${escapeHTML(formatMoneyCFA(v.preco))}${v.periodo_label ? `<br><small style="color:#64748b;">${escapeHTML(v.periodo_label)}</small>` : ''}`;
-      } else if (billing === 'recurring') {
-        priceHtml = `${escapeHTML(formatMoneyCFA(v.preco_mensal))}/mês${v.preco_anual ? `<br><small style="color:#64748b;">Anual: ${escapeHTML(formatMoneyCFA(v.preco_anual))}/mês</small>` : ''}`;
-      } else {
-        priceHtml = escapeHTML(v.preco_texto || 'Sob consulta');
-      }
-      const active = v.ativo !== false;
-      return `
-        <tr>
-          <td>
-            <strong>${escapeHTML(v.nome || v.name || '')}</strong>
-            ${v.destaque ? ' <span class="pill pill-blue" style="margin-left:4px;">Destaque</span>' : ''}
-            ${v.tag ? `<br><small style="color:#64748b;">${escapeHTML(v.tag)}</small>` : ''}
-          </td>
-          <td>
-            ${escapeHTML(parent ? (parent.categoria || parent.titulo) : '—')}<br>
-            <small style="color:#64748b;">${escapeHTML(sub ? sub.titulo : '—')}</small>
-          </td>
-          <td><span class="pill pill-gray">${escapeHTML(billingLabels[billing] || billing)}</span></td>
-          <td>${priceHtml}</td>
-          <td><span class="pill ${active ? 'pill-green' : 'pill-orange'}">${active ? 'Ativo' : 'Oculto'}</span></td>
-          <td>
-            <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
-              <button type="button" class="btn btn-outline btn-sm" data-val-edit="${escapeHTML(String(v.id))}">Editar</button>
-              <button type="button" class="btn btn-danger btn-sm" data-val-del="${escapeHTML(String(v.id))}">Eliminar</button>
-            </div>
-          </td>
-        </tr>
-      `;
-    })
-    .join('');
-
-  tbody.querySelectorAll('[data-val-edit]').forEach((b) => b.addEventListener('click', () => editValor(b.dataset.valEdit)));
-  tbody.querySelectorAll('[data-val-del]').forEach((b) => b.addEventListener('click', () => deleteValor(b.dataset.valDel)));
-}
-
+// ---- Plan / Price Form ----
 function resetValorForm() {
-  const form = $('valor-form');
-  if (form) form.reset();
+  $('valor-form')?.reset();
   populateServiceSelects();
   if ($('val-id')) $('val-id').value = '';
-  if ($('valor-form-title')) $('valor-form-title').textContent = 'Novo plano / valor';
-  if ($('val-sub') && state.svcValSubFilter && state.svcValSubFilter !== 'Todos') {
-    $('val-sub').value = String(state.svcValSubFilter);
-  }
+  if ($('val-sub') && state.selectedSubId) $('val-sub').value = String(state.selectedSubId);
+  const currentPlans = getValoresForSub(state.selectedSubId);
   if ($('val-billing')) $('val-billing').value = 'one-time';
   if ($('val-price')) $('val-price').value = '0';
   if ($('val-monthly')) $('val-monthly').value = '0';
   if ($('val-annual')) $('val-annual').value = '0';
-  if ($('val-order')) $('val-order').value = '1';
+  if ($('val-order')) $('val-order').value = String(currentPlans.length + 1);
   if ($('val-active')) $('val-active').checked = true;
   if ($('val-featured')) $('val-featured').checked = false;
   syncBillingFieldVisibility();
 }
 
-function editValor(id) {
+function fillValorForm(id) {
   const v = state.valores.find((item) => String(item.id) === String(id));
   if (!v) return;
   populateServiceSelects();
-  $('valor-form-panel').hidden = false;
-  $('valor-form-title').textContent = 'Editar plano / valor';
   $('val-id').value = String(v.id);
   $('val-sub').value = String(v.sub_servico_id || '');
-  $('val-billing').value = v.tipo_cobranca || v.billingType || 'one-time';
-  $('val-name').value = v.nome || v.name || '';
+  $('val-billing').value = v.tipo_cobranca || 'one-time';
+  $('val-name').value = v.nome || '';
   $('val-tag').value = v.tag || '';
-  $('val-subtitle').value = v.subtitulo || v.subtitle || '';
+  $('val-subtitle').value = v.subtitulo || '';
   $('val-price').value = String(v.preco ?? 0);
-  $('val-period').value = v.periodo_label || v.periodLabel || '';
+  $('val-period').value = v.periodo_label || '';
   $('val-monthly').value = String(v.preco_mensal ?? 0);
   $('val-annual').value = String(v.preco_anual ?? 0);
-  $('val-price-text').value = v.preco_texto || v.priceLabel || '';
-  $('val-cta').value = v.cta_texto || v.ctaLabel || '';
+  $('val-price-text').value = v.preco_texto || '';
+  $('val-cta').value = v.cta_texto || '';
   $('val-order').value = String(v.ordem ?? 1);
-  const funcs = Array.isArray(v.funcionalidades) ? v.funcionalidades : (Array.isArray(v.features) ? v.features : []);
-  $('val-features').value = funcs.join('\n');
-  $('val-featured').checked = Boolean(v.destaque ?? v.featured);
+  $('val-features').value = (Array.isArray(v.funcionalidades) ? v.funcionalidades : []).join('\n');
+  $('val-featured').checked = Boolean(v.destaque);
   $('val-active').checked = v.ativo !== false;
   syncBillingFieldVisibility();
-  $('valor-form-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 async function handleValorSubmit(e) {
   e.preventDefault();
-  if (!canManageAccounts()) {
+  if (state.svcSaving) return;
+  if (!isAccountManagerUser()) {
     showToast('Apenas Controlador Geral, Administrador ou IT / Software podem alterar planos.', true);
     return;
   }
@@ -1506,71 +1734,49 @@ async function handleValorSubmit(e) {
     destaque: $('val-featured').checked,
     ativo: $('val-active').checked,
   };
-
   if (!payload.sub_servico_id || payload.nome.length < 2) {
     showToast('Selecione o subserviço e informe o nome do plano.', true);
     return;
   }
 
+  state.svcSaving = true;
   btn.disabled = true;
   btn.textContent = 'A guardar...';
   try {
-    const url = existingId ? `/api/admin/servicos-valores/${encodeURIComponent(existingId)}` : '/api/admin/servicos-valores';
-    const method = existingId ? 'PATCH' : 'POST';
-    const res = await fetch(url, {
-      method,
-      credentials: 'include',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Requested-With': 'GSTech',
-      },
-      body: JSON.stringify(payload),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok || !data.ok) {
-      throw new Error(data.error || 'Não foi possível guardar o plano.');
+    const data = await svcRequest(
+      existingId ? `/api/admin/servicos-valores/${encodeURIComponent(existingId)}` : '/api/admin/servicos-valores',
+      existingId ? 'PATCH' : 'POST',
+      payload
+    );
+    if (data.valor) {
+      upsertLocalItem(state.valores, data.valor);
+      state.selectedSubId = String(data.valor.sub_servico_id || payload.sub_servico_id);
+      state.showSubPrices = true;
     }
-    showToast(existingId ? 'Plano atualizado com sucesso.' : 'Plano criado com sucesso.');
-    $('valor-form-panel').hidden = true;
-    resetValorForm();
-    await loadServicosFromDb();
+    showToast(existingId ? 'Plano atualizado.' : 'Plano criado.');
+    closeSvcModal();
     renderServices();
   } catch (err) {
-    showToast(err.message || 'Erro ao guardar plano.', true);
+    showToast(err.message, true);
   } finally {
+    state.svcSaving = false;
     btn.disabled = false;
     btn.textContent = 'Guardar Plano';
   }
 }
 
-function deleteValor(id) {
-  const v = state.valores.find((item) => String(item.id) === String(id));
-  if (!v) return;
-  openModal(
-    'Eliminar plano',
-    `<p>Tem a certeza de que pretende eliminar o plano <strong>${escapeHTML(v.nome || v.name)}</strong>?</p>`,
-    `
-      <button type="button" class="btn btn-outline btn-sm" id="modal-cancel">Cancelar</button>
-      <button type="button" class="btn btn-danger btn-sm" id="modal-confirm">Eliminar</button>
-    `
-  );
-  $('modal-cancel').addEventListener('click', closeModal);
-  $('modal-confirm').addEventListener('click', async () => {
-    try {
-      const res = await fetch(`/api/admin/servicos-valores/${encodeURIComponent(id)}`, {
-        method: 'DELETE',
-        credentials: 'include',
-        headers: { 'X-Requested-With': 'GSTech' },
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.ok) throw new Error(data.error || 'Não foi possível eliminar o plano.');
-      closeModal();
-      showToast('Plano eliminado.');
-      await loadServicosFromDb();
-      renderServices();
-    } catch (err) {
-      showToast(err.message || 'Erro ao eliminar plano.', true);
-    }
+function wirePhotoInput(prefix, flagKey) {
+  $(`${prefix}-image-file`)?.addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    state[flagKey] = false;
+    setFormPreview(prefix, URL.createObjectURL(file));
+  });
+  $(`${prefix}-remove-photo-btn`)?.addEventListener('click', () => {
+    state[flagKey] = true;
+    const input = $(`${prefix}-image-file`);
+    if (input) input.value = '';
+    setFormPreview(prefix, '');
   });
 }
 
@@ -1583,8 +1789,8 @@ function renderProjects() {
   const canManage = isAccountManagerUser();
   if ($('new-project-btn')) $('new-project-btn').hidden = state.pgAuth && !canManage;
 
-  const statuses = ['Todos', 'Publicado', 'Em curso', 'Rascunho'];
-  if (!statuses.includes(state.prjFilter)) state.prjFilter = 'Todos';
+  const statuses = ['Em curso', 'Publicado', 'Rascunho', 'Todos'];
+  if (!statuses.includes(state.prjFilter)) state.prjFilter = 'Em curso';
 
   tabsEl.innerHTML = statuses
     .map(
@@ -1830,78 +2036,491 @@ async function deleteProjectItem(id) {
   });
 }
 
-// 3. Gallery / Memórias (admin_memorias)
-function renderGallery() {
+// 3. Gallery / Memórias (admin_memorias) — Carrossel 3D + Ecrã Inteiro + Modal Protegido
+function canManageGallery() {
+  return !state.pgAuth || isAccountManagerUser();
+}
+
+function stopGalleryAutoplay() {
+  if (state.galAutoTimer) {
+    clearInterval(state.galAutoTimer);
+    state.galAutoTimer = null;
+  }
+}
+
+function syncGalleryAutoplay() {
+  stopGalleryAutoplay();
+  const btn = $('gal-autoplay-btn');
+  const label = $('gal-autoplay-label');
+  if (btn) {
+    btn.classList.toggle('is-playing', Boolean(state.galAutoPlay));
+    btn.setAttribute('aria-pressed', String(Boolean(state.galAutoPlay)));
+  }
+  if (label) {
+    label.textContent = state.galAutoPlay ? 'Auto' : 'Pausa';
+  }
+
+  const galleryActive = $('view-gallery')?.classList.contains('is-active');
+  const modalOpen = $('gal-modal-backdrop')?.classList.contains('is-open');
+  if (
+    !state.galAutoPlay ||
+    state.galHoverPaused ||
+    state.galLightboxOpen ||
+    modalOpen ||
+    !galleryActive ||
+    state.galFiltered.length <= 1
+  ) {
+    return;
+  }
+  state.galAutoTimer = setInterval(() => {
+    stepGallery(1, true);
+  }, 4600);
+}
+
+function syncGalleryBodyScrollLock() {
+  const modalOpen = $('gal-modal-backdrop')?.classList.contains('is-open');
+  if (state.galLightboxOpen || modalOpen) {
+    document.body.style.overflow = 'hidden';
+  } else {
+    document.body.style.overflow = '';
+  }
+}
+
+function getGallerySlideOffset(index, activeIndex, total) {
+  let diff = index - activeIndex;
+  if (total > 2) {
+    const half = Math.floor(total / 2);
+    while (diff > half) diff -= total;
+    while (diff < -half) diff += total;
+  }
+  return diff;
+}
+
+function updateGalleryStageHeader(item) {
+  const head = $('gal-stage-head');
+  const eyebrow = $('gal-stage-eyebrow');
+  const title = $('gal-stage-title');
+  const meta = $('gal-stage-meta');
+  if (!eyebrow || !title || !meta) return;
+
+  if (!item) {
+    eyebrow.textContent = state.galYear === 'Todos' ? 'GALERIA' : `ANO ${state.galYear}`;
+    title.textContent = 'Carrossel de Memórias';
+    meta.textContent = '';
+    return;
+  }
+
+  const yearLabel = state.galYear === 'Todos'
+    ? `ANO ${item.year || '—'} · TODOS`
+    : `ANO ${state.galYear}`;
+  const statusTag = item.status && item.status !== 'Publicado' ? ' · Rascunho' : '';
+  const metaParts = [item.dateLabel, item.eventType, item.location].filter(Boolean);
+  const nextTitle = item.title || 'Sem título';
+  const nextMeta = `${metaParts.join(' · ')}${statusTag}`;
+
+  const changed =
+    eyebrow.textContent !== yearLabel ||
+    title.textContent !== nextTitle ||
+    meta.textContent !== nextMeta;
+
+  eyebrow.textContent = yearLabel;
+  title.textContent = nextTitle;
+  meta.textContent = nextMeta;
+
+  if (head && changed) {
+    head.classList.remove('is-animating');
+    void head.offsetWidth;
+    head.classList.add('is-animating');
+  }
+}
+
+function updateGalleryCarouselUI() {
+  const list = state.galFiltered || [];
+  const total = list.length;
+  const track = $('gal-carousel-track');
+  const viewport = $('gal-carousel-viewport');
+  const controls = $('gal-stage-controls');
+
+  const prevBtn = $('gal-prev-btn');
+  const nextBtn = $('gal-next-btn');
+  const autoBtn = $('gal-autoplay-btn');
+
+  if (controls) controls.hidden = false;
+
+  if (total === 0) {
+    state.galActiveIndex = 0;
+    updateGalleryStageHeader(null);
+    if (prevBtn) prevBtn.disabled = true;
+    if (nextBtn) nextBtn.disabled = true;
+    if (autoBtn) autoBtn.disabled = true;
+    return;
+  }
+
+  if (state.galActiveIndex < 0 || state.galActiveIndex >= total) {
+    state.galActiveIndex = ((state.galActiveIndex % total) + total) % total;
+  }
+
+  if (prevBtn) prevBtn.disabled = total <= 1;
+  if (nextBtn) nextBtn.disabled = total <= 1;
+  if (autoBtn) autoBtn.disabled = total <= 1;
+
+  const vpWidth = viewport && viewport.clientWidth > 0 ? viewport.clientWidth : Math.min(window.innerWidth, 1080);
+  const isCompact = vpWidth < 720;
+  const step1 = isCompact ? Math.max(225, vpWidth * 0.78) : Math.min(295, Math.max(210, vpWidth * 0.285));
+  const step2 = isCompact ? step1 * 1.65 : Math.min(545, Math.max(395, vpWidth * 0.51));
+
+  if (track) {
+    track.querySelectorAll('.gal-slide').forEach((slide) => {
+      const idx = Number(slide.dataset.galIdx);
+      const diff = getGallerySlideOffset(idx, state.galActiveIndex, total);
+      const absDiff = Math.abs(diff);
+      const isCenter = diff === 0;
+
+      slide.classList.toggle('is-center', isCenter);
+      slide.setAttribute('aria-hidden', String(absDiff > (isCompact ? 1 : 2)));
+
+      let tx = 0;
+      let tz = 0;
+      let rotY = 0;
+      let scale = 1;
+      let opacity = 1;
+      let blur = 0;
+      let zIndex = 10;
+      let pointer = 'auto';
+
+      if (isCenter) {
+        tx = 0;
+        tz = 0;
+        rotY = 0;
+        scale = 1;
+        opacity = 1;
+        blur = 0;
+        zIndex = 6;
+      } else if (absDiff === 1) {
+        tx = diff * step1;
+        tz = -68;
+        rotY = diff > 0 ? -17 : 17;
+        scale = isCompact ? 0.8 : 0.85;
+        opacity = isCompact ? 0.62 : 0.92;
+        blur = 0;
+        zIndex = 5;
+      } else if (absDiff === 2 && !isCompact) {
+        tx = diff * (step2 / 2);
+        tz = -158;
+        rotY = diff > 0 ? -27 : 27;
+        scale = 0.72;
+        opacity = 0.62;
+        blur = 0.3;
+        zIndex = 4;
+      } else {
+        tx = (diff >= 0 ? 1 : -1) * (step2 + 120);
+        tz = -240;
+        rotY = diff >= 0 ? -34 : 34;
+        scale = 0.58;
+        opacity = 0;
+        blur = 1;
+        zIndex = 1;
+        pointer = 'none';
+      }
+
+      slide.style.transform = isCenter
+        ? 'none'
+        : `translate3d(${Math.round(tx)}px, 0px, ${tz}px) rotateY(${rotY}deg) scale(${scale})`;
+      slide.style.opacity = String(opacity);
+      slide.style.filter = blur > 0 ? `blur(${blur}px)` : 'none';
+      slide.style.zIndex = String(zIndex);
+      slide.style.pointerEvents = pointer;
+    });
+  }
+
+  const dotsWrap = $('gal-dots');
+  if (dotsWrap) {
+    dotsWrap.querySelectorAll('.gal-dot').forEach((dot) => {
+      const active = Number(dot.dataset.galDot) === state.galActiveIndex;
+      dot.classList.toggle('is-active', active);
+      dot.setAttribute('aria-selected', String(active));
+      if (active) {
+        try {
+          dot.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+        } catch {
+          // ignore older browsers
+        }
+      }
+    });
+  }
+
+  updateGalleryStageHeader(list[state.galActiveIndex]);
+  if (state.galLightboxOpen) {
+    renderGalleryLightbox();
+  }
+}
+
+function stepGallery(delta, fromAuto = false) {
+  const total = state.galFiltered.length;
+  if (total <= 1) return;
+  state.galActiveIndex = (state.galActiveIndex + delta + total) % total;
+  updateGalleryCarouselUI();
+  if (!fromAuto) syncGalleryAutoplay();
+}
+
+function goToGallerySlide(index) {
+  const total = state.galFiltered.length;
+  if (total === 0) return;
+  state.galActiveIndex = ((index % total) + total) % total;
+  updateGalleryCarouselUI();
+  syncGalleryAutoplay();
+}
+
+function renderGallery(preserveId = '') {
   const canManage = isAccountManagerUser();
   if ($('seed-gallery-btn')) $('seed-gallery-btn').hidden = Boolean(state.pgAuth);
   if ($('new-gallery-btn')) $('new-gallery-btn').hidden = state.pgAuth && !canManage;
+
+  const currentId = preserveId || (state.galFiltered[state.galActiveIndex]?.id || '');
 
   const years = ['Todos', ...[...new Set(state.gallery.map((g) => String(g.year)))].sort((a, b) => Number(b) - Number(a))];
   if (state.galYear !== 'Todos' && !years.includes(state.galYear)) {
     state.galYear = 'Todos';
   }
-  const tabsEl = $('gal-filter-tabs');
-  tabsEl.innerHTML = years
-    .map(
-      (y) => `<button type="button" class="filter-chip${state.galYear === y ? ' is-active' : ''}" data-gyear="${escapeHTML(y)}">${escapeHTML(y)}</button>`
-    )
-    .join('');
-  tabsEl.querySelectorAll('[data-gyear]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      state.galYear = btn.dataset.gyear;
-      renderGallery();
-    });
-  });
+  const yearSelect = $('gal-year-select');
+  if (yearSelect) {
+    yearSelect.innerHTML = years
+      .map((y) => `<option value="${escapeHTML(y)}">${y === 'Todos' ? 'Todos os anos' : escapeHTML(y)}</option>`)
+      .join('');
+    yearSelect.value = state.galYear;
+  }
 
-  const q = ($('gal-search').value || '').trim().toLowerCase();
   const filtered = state.gallery.filter((g) => {
-    const matchYear = state.galYear === 'Todos' || String(g.year) === state.galYear;
-    const matchQ = !q || `${g.title} ${g.eventType} ${g.location} ${g.description}`.toLowerCase().includes(q);
-    return matchYear && matchQ;
+    return state.galYear === 'Todos' || String(g.year) === state.galYear;
   });
 
-  const listEl = $('gallery-list');
+  state.galFiltered = filtered;
+
+  if (currentId) {
+    const foundIdx = filtered.findIndex((x) => x.id === currentId);
+    state.galActiveIndex = foundIdx >= 0 ? foundIdx : 0;
+  } else if (state.galActiveIndex >= filtered.length) {
+    state.galActiveIndex = 0;
+  }
+
+  const viewport = $('gal-carousel-viewport');
+  const track = $('gal-carousel-track');
+  const controls = $('gal-stage-controls');
+  const emptyWrap = $('gal-empty-state');
+  const dotsWrap = $('gal-dots');
+
+  if (controls) controls.hidden = false;
+
   if (filtered.length === 0) {
-    listEl.innerHTML = `<div class="empty-box" style="grid-column:1/-1;">Nenhuma memória registada para este filtro. Clique em <strong>+ Nova Foto / Evento</strong>.</div>`;
+    if (track) track.innerHTML = '';
+    if (dotsWrap) dotsWrap.innerHTML = '';
+    if (viewport) viewport.hidden = true;
+    if (emptyWrap) emptyWrap.hidden = false;
+    updateGalleryCarouselUI();
+    stopGalleryAutoplay();
+    if (state.galLightboxOpen) closeGalleryLightbox();
     return;
   }
 
-  listEl.innerHTML = filtered
-    .map((g) => {
-      const img = safeUrl(g.image);
-      return `
-        <article class="item-card">
-          <div class="item-card-media">
-            ${img ? `<img src="${escapeHTML(img)}" alt="${escapeHTML(g.alt || g.title)}" loading="lazy" />` : ''}
-            <div class="item-card-badges">
-              <span class="pill pill-blue">${escapeHTML(g.year)}</span>
-              <span class="pill ${g.status === 'Publicado' ? 'pill-green' : 'pill-orange'}">${escapeHTML(g.status)}</span>
-            </div>
-          </div>
-          <div class="item-card-body">
-            <div class="item-card-meta">${escapeHTML(g.dateLabel)} · ${escapeHTML(g.eventType)} · ${escapeHTML(g.location)}</div>
-            <h3>${escapeHTML(g.title)}</h3>
-            <p>${escapeHTML(g.description)}</p>
-            <div class="item-card-foot">
-              ${!state.pgAuth || canManage ? `<button type="button" class="btn btn-outline btn-sm" data-gal-edit="${escapeHTML(g.id)}">Editar</button>` : ''}
-              ${!state.pgAuth || canManage ? `<button type="button" class="btn btn-outline btn-sm" data-gal-toggle="${escapeHTML(g.id)}">${g.status === 'Publicado' ? 'Ocultar' : 'Publicar'}</button>` : ''}
-              ${!state.pgAuth || canManage ? `<button type="button" class="btn btn-danger btn-sm" data-gal-del="${escapeHTML(g.id)}">Eliminar</button>` : ''}
-            </div>
-          </div>
-        </article>
-      `;
-    })
-    .join('');
+  if (viewport) viewport.hidden = false;
+  if (emptyWrap) emptyWrap.hidden = true;
 
-  listEl.querySelectorAll('[data-gal-edit]').forEach((b) => b.addEventListener('click', () => editGalleryItem(b.dataset.galEdit)));
-  listEl.querySelectorAll('[data-gal-toggle]').forEach((b) => b.addEventListener('click', () => toggleGalleryStatus(b.dataset.galToggle)));
-  listEl.querySelectorAll('[data-gal-del]').forEach((b) => b.addEventListener('click', () => deleteGalleryItem(b.dataset.galDel)));
+  const showEdit = canManageGallery();
+  if (track) {
+    track.innerHTML = filtered
+      .map((g, idx) => {
+        const img = safeUrl(g.image);
+        const isPub = g.status === 'Publicado';
+        const imgMarkup = img
+          ? `<img class="gal-slide-img" src="${escapeHTML(img)}" alt="${escapeHTML(g.alt || g.title)}" draggable="false" />`
+          : `<div class="gal-slide-img" style="display:flex;align-items:center;justify-content:center;color:#64748b;font-weight:600;font-size:0.85rem;">Sem imagem</div>`;
+        const reflectMarkup = img
+          ? `<div class="gal-slide-reflect" aria-hidden="true"><img src="${escapeHTML(img)}" alt="" draggable="false" /></div>`
+          : '';
+        return `
+          <article class="gal-slide" data-gal-idx="${idx}" data-gal-id="${escapeHTML(g.id)}" role="group" aria-label="${escapeHTML(g.title)}">
+            <div class="gal-slide-frame">
+              ${imgMarkup}
+              <span class="gal-slide-badge ${isPub ? 'is-pub' : 'is-draft'}">${escapeHTML(g.year || '—')}</span>
+              <div class="gal-card-actions">
+                <button type="button" class="gal-mini-btn" data-gal-action="view" data-gal-id="${escapeHTML(g.id)}" title="Ver informações completas" aria-label="Ver ${escapeHTML(g.title)}">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" /><circle cx="12" cy="12" r="3" /></svg>
+                  <span>Ver</span>
+                </button>
+                ${showEdit ? `
+                <button type="button" class="gal-mini-btn" data-gal-action="edit" data-gal-id="${escapeHTML(g.id)}" title="Editar fotografia" aria-label="Editar ${escapeHTML(g.title)}">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9" /><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>
+                  <span>Editar</span>
+                </button>` : ''}
+              </div>
+              <div class="gal-slide-hint">Toque para ecrã inteiro</div>
+            </div>
+            ${reflectMarkup}
+          </article>
+        `;
+      })
+      .join('');
+  }
+
+  if (dotsWrap) {
+    dotsWrap.innerHTML = filtered
+      .map(
+        (g, idx) => `<button type="button" class="gal-dot" role="tab" data-gal-dot="${idx}" aria-label="Ir para ${escapeHTML(g.title)}"></button>`
+      )
+      .join('');
+  }
+
+  updateGalleryCarouselUI();
+  syncGalleryAutoplay();
+}
+
+function renderGalleryLightbox() {
+  const list = state.galFiltered || [];
+  const item = list[state.galActiveIndex];
+  if (!item) {
+    closeGalleryLightbox();
+    return;
+  }
+
+  const lbYear = $('gal-lb-year');
+  const lbCounter = $('gal-lb-counter');
+  const lbImg = $('gal-lb-img');
+  const lbTitle = $('gal-lb-title');
+  const lbMeta = $('gal-lb-meta');
+  const lbPrev = $('gal-lb-prev');
+  const lbNext = $('gal-lb-next');
+  const lbEdit = $('gal-lb-edit-btn');
+
+  if (lbYear) lbYear.textContent = String(item.year || '—');
+  if (lbCounter) lbCounter.textContent = `${state.galActiveIndex + 1} / ${list.length}`;
+  if (lbPrev) lbPrev.hidden = list.length <= 1;
+  if (lbNext) lbNext.hidden = list.length <= 1;
+  if (lbEdit) lbEdit.hidden = !canManageGallery();
+
+  if (lbImg) {
+    const src = safeUrl(item.image);
+    if (lbImg.getAttribute('src') !== src) {
+      lbImg.style.animation = 'none';
+      void lbImg.offsetWidth;
+      lbImg.setAttribute('src', src);
+      lbImg.style.animation = '';
+    }
+    lbImg.alt = item.alt || item.title || '';
+  }
+
+  if (lbTitle) lbTitle.textContent = item.title || 'Sem título';
+  if (lbMeta) {
+    const statusLabel = item.status === 'Publicado' ? 'Publicado' : 'Rascunho (desativado)';
+    lbMeta.textContent = [item.dateLabel, item.eventType, item.location, statusLabel].filter(Boolean).join(' · ');
+  }
+}
+
+function openGalleryLightbox(index) {
+  if (typeof index === 'number' && index >= 0 && index < state.galFiltered.length) {
+    state.galActiveIndex = index;
+  }
+  const item = state.galFiltered[state.galActiveIndex];
+  if (!item) return;
+
+  const lb = $('gal-lightbox');
+  if (!lb) return;
+  state.galLightboxOpen = true;
+  lb.hidden = false;
+  stopGalleryAutoplay();
+  renderGalleryLightbox();
+  syncGalleryBodyScrollLock();
+  $('gal-lb-close-btn')?.focus();
+}
+
+function closeGalleryLightbox() {
+  const lb = $('gal-lightbox');
+  if (lb) lb.hidden = true;
+  state.galLightboxOpen = false;
+  syncGalleryBodyScrollLock();
+  syncGalleryAutoplay();
+}
+
+function buildGalleryViewHTML(g) {
+  const img = safeUrl(g.image);
+  const statusClass = g.status === 'Publicado' ? 'pill-green' : 'pill-orange';
+  const statusText = g.status === 'Publicado' ? 'Publicado' : 'Rascunho (desativado)';
+  return `
+    <div class="svc-view-pane">
+      ${img ? `<div style="border-radius:12px;overflow:hidden;border:1px solid var(--db-border);background:#0f172a;"><img src="${escapeHTML(img)}" alt="${escapeHTML(g.alt || g.title)}" style="width:100%;max-height:300px;object-fit:cover;display:block;" /></div>` : ''}
+      <div class="svc-view-badges" style="margin-top:0.25rem;">
+        <span class="pill pill-blue">${escapeHTML(g.year || '—')}</span>
+        <span class="pill ${statusClass}">${escapeHTML(statusText)}</span>
+        ${g.eventType ? `<span class="pill pill-gray">${escapeHTML(g.eventType)}</span>` : ''}
+      </div>
+      <div class="svc-view-grid">
+        <div class="svc-view-field is-full">
+          <div class="svc-view-label">Título do evento / foto</div>
+          <div class="svc-view-val" style="font-size:1.05rem;font-weight:700;">${escapeHTML(g.title || '—')}</div>
+        </div>
+        <div class="svc-view-field">
+          <div class="svc-view-label">Data de publicação</div>
+          <div class="svc-view-val">${escapeHTML(g.dateLabel || g.publishDate || '—')}</div>
+        </div>
+        <div class="svc-view-field">
+          <div class="svc-view-label">Localização</div>
+          <div class="svc-view-val">${escapeHTML(g.location || '—')}</div>
+        </div>
+        <div class="svc-view-field is-full">
+          <div class="svc-view-label">Descrição / Informações completas</div>
+          <div class="svc-view-val" style="white-space:pre-line;line-height:1.55;">${escapeHTML(g.description || '—')}</div>
+        </div>
+        ${g.alt ? `
+        <div class="svc-view-field is-full">
+          <div class="svc-view-label">Texto alternativo</div>
+          <div class="svc-view-val">${escapeHTML(g.alt)}</div>
+        </div>` : ''}
+      </div>
+    </div>
+  `;
+}
+
+function resetGalleryDangerZone() {
+  const dz = $('gal-danger-zone');
+  const ack = $('gal-danger-ack');
+  const delBtn = $('gal-danger-delete-btn');
+  if (dz) {
+    dz.open = false;
+    dz.hidden = true;
+  }
+  if (ack) ack.checked = false;
+  if (delBtn) {
+    delBtn.disabled = true;
+    delBtn.textContent = 'Eliminar definitivamente';
+  }
+}
+
+function syncGalleryDangerBtn() {
+  const ack = $('gal-danger-ack');
+  const delBtn = $('gal-danger-delete-btn');
+  if (!delBtn) return;
+  delBtn.disabled = !(ack && ack.checked);
+}
+
+function configureGalleryDangerZone(id) {
+  const dz = $('gal-danger-zone');
+  const desc = $('gal-danger-desc');
+  if (!dz || !desc) return;
+  const g = state.gallery.find((item) => item.id === id);
+  if (!g || !canManageGallery()) {
+    dz.hidden = true;
+    return;
+  }
+  dz.open = false;
+  dz.hidden = false;
+  desc.innerHTML = `Eliminar permanentemente a fotografia <strong>${escapeHTML(g.title)}</strong> (${escapeHTML(g.year || '—')}) da galeria${state.pgAuth ? ' e do armazenamento R2' : ''}. Para apenas ocultar do site sem apagar, altere o <strong>Estado</strong> acima para <strong>Rascunho</strong>.`;
+  if ($('gal-danger-ack')) $('gal-danger-ack').checked = false;
+  syncGalleryDangerBtn();
 }
 
 function resetGalleryForm() {
-  $('gallery-form').reset();
-  $('gal-id').value = '';
-  $('gallery-form-title').textContent = 'Publicar foto na galeria';
+  const form = $('gallery-form');
+  if (form) form.reset();
+  if ($('gal-id')) $('gal-id').value = '';
   const preview = $('gal-preview');
   if (preview) {
     preview.hidden = true;
@@ -1909,16 +2528,16 @@ function resetGalleryForm() {
   }
   if ($('gal-image-file')) $('gal-image-file').value = '';
   const today = new Date().toISOString().slice(0, 10);
-  $('gal-date').value = today;
-  populateGalleryYearSelect(today.slice(0, 4));
-  $('gal-location').value = 'Bissau, Guiné-Bissau';
+  if ($('gal-date')) $('gal-date').value = today;
+  const preferredYear = state.galYear !== 'Todos' && /^\d{4}$/.test(state.galYear) ? state.galYear : today.slice(0, 4);
+  populateGalleryYearSelect(preferredYear);
+  if ($('gal-location')) $('gal-location').value = 'Bissau, Guiné-Bissau';
+  if ($('gal-status')) $('gal-status').value = 'Publicado';
 }
 
-function editGalleryItem(id) {
+function fillGalleryForm(id) {
   const g = state.gallery.find((item) => item.id === id);
   if (!g) return;
-  $('gallery-form-panel').hidden = false;
-  $('gallery-form-title').textContent = 'Editar foto da galeria';
   $('gal-id').value = g.id;
   populateGalleryYearSelect(g.year || (g.publishDate ? String(g.publishDate).slice(0, 4) : ''));
   $('gal-date').value = g.publishDate || '';
@@ -1927,7 +2546,7 @@ function editGalleryItem(id) {
   $('gal-location').value = g.location || '';
   $('gal-desc').value = g.description || '';
   $('gal-alt').value = g.alt || '';
-  $('gal-status').value = g.status || 'Publicado';
+  $('gal-status').value = g.status === 'Rascunho' ? 'Rascunho' : 'Publicado';
   if ($('gal-image-file')) $('gal-image-file').value = '';
   const preview = $('gal-preview');
   const imgUrl = safeUrl(g.image);
@@ -1940,11 +2559,141 @@ function editGalleryItem(id) {
       preview.removeAttribute('src');
     }
   }
-  $('gallery-form-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function setGalleryModalMode(mode) {
+  const isEditingExisting = Boolean(state.galModal.id);
+  const effectiveMode = !isEditingExisting ? 'edit' : (mode === 'edit' && canManageGallery() ? 'edit' : 'view');
+  state.galModal.mode = effectiveMode;
+
+  const titleEl = $('gal-modal-title');
+  const modeTabs = $('gal-modal-mode-tabs');
+  const viewPane = $('gal-modal-view-pane');
+  const form = $('gallery-form');
+
+  if (modeTabs) {
+    modeTabs.hidden = !isEditingExisting || !canManageGallery();
+    modeTabs.querySelectorAll('[data-gal-mode]').forEach((tab) => {
+      tab.classList.toggle('is-active', tab.dataset.galMode === effectiveMode);
+    });
+  }
+
+  if (effectiveMode === 'view' && isEditingExisting) {
+    const g = state.gallery.find((item) => item.id === state.galModal.id);
+    if (titleEl) titleEl.textContent = 'Detalhes da fotografia';
+    if (viewPane) {
+      viewPane.innerHTML = g ? buildGalleryViewHTML(g) : '<p class="db-muted">Fotografia não encontrada.</p>';
+      viewPane.hidden = false;
+    }
+    if (form) form.hidden = true;
+    resetGalleryDangerZone();
+  } else {
+    if (titleEl) titleEl.textContent = isEditingExisting ? 'Editar fotografia' : 'Nova foto / evento';
+    if (viewPane) {
+      viewPane.hidden = true;
+      viewPane.innerHTML = '';
+    }
+    if (form) form.hidden = false;
+    if (isEditingExisting) {
+      fillGalleryForm(state.galModal.id);
+      configureGalleryDangerZone(state.galModal.id);
+    } else {
+      resetGalleryForm();
+      resetGalleryDangerZone();
+    }
+  }
+}
+
+function openGalleryModal(mode = 'view', id = '') {
+  if (id && !state.gallery.some((item) => item.id === id)) return;
+  if (!id && !canManageGallery()) {
+    showToast('Sem permissão para adicionar fotografias.', true);
+    return;
+  }
+  state.galModal = { mode, id };
+  stopGalleryAutoplay();
+  setGalleryModalMode(mode);
+  const backdrop = $('gal-modal-backdrop');
+  if (backdrop) backdrop.classList.add('is-open');
+  syncGalleryBodyScrollLock();
+}
+
+function closeGalleryModal() {
+  const backdrop = $('gal-modal-backdrop');
+  if (backdrop) backdrop.classList.remove('is-open');
+  state.galModal = { mode: 'view', id: '' };
+  resetGalleryDangerZone();
+  syncGalleryBodyScrollLock();
+  syncGalleryAutoplay();
+}
+
+async function handleGalleryDangerDelete() {
+  const id = state.galModal.id;
+  if (!id) return;
+  const g = state.gallery.find((item) => item.id === id);
+  if (!g) return;
+  const ack = $('gal-danger-ack');
+  if (!ack || !ack.checked) {
+    showToast('Confirme a caixa de verificação antes de eliminar.', true);
+    return;
+  }
+  const delBtn = $('gal-danger-delete-btn');
+  if (delBtn) {
+    delBtn.disabled = true;
+    delBtn.textContent = 'A eliminar...';
+  }
+  try {
+    if (state.pgAuth) {
+      const res = await fetch(`/api/admin/memorias/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        credentials: 'include',
+        headers: { 'X-Requested-With': 'GSTech' },
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || 'Não foi possível eliminar a memória.');
+      }
+      state.gallery = state.gallery.filter((x) => x.id !== id);
+      closeGalleryModal();
+      if (state.galLightboxOpen) closeGalleryLightbox();
+      renderOverview();
+      renderGallery();
+      showToast('Memória eliminada.');
+      return;
+    }
+    if (state.demoMode) {
+      state.gallery = state.gallery.filter((x) => x.id !== id);
+      persistDemoState();
+      await logActivity(`Foto eliminada: ${g.title}`, 'gallery');
+      closeGalleryModal();
+      if (state.galLightboxOpen) closeGalleryLightbox();
+      renderAll();
+      showToast('Foto eliminada.');
+      return;
+    }
+    const { db } = await getFirebase();
+    await deleteDoc(doc(db, 'gallery', id));
+    await logActivity(`Foto eliminada: ${g.title}`, 'gallery');
+    closeGalleryModal();
+    if (state.galLightboxOpen) closeGalleryLightbox();
+    showToast('Foto eliminada.');
+    await loadAllData();
+  } catch (err) {
+    if (state.pgAuth || state.demoMode) {
+      showToast(err.message || 'Falha ao eliminar a fotografia.', true);
+    } else {
+      await handleFirestoreError(err, OperationType.DELETE, `gallery/${id}`);
+    }
+    if (delBtn) {
+      delBtn.disabled = !(ack && ack.checked);
+      delBtn.textContent = 'Eliminar definitivamente';
+    }
+  }
 }
 
 async function handleGallerySubmit(e) {
   e.preventDefault();
+  if (state.galSaving) return;
   const btn = $('gal-save-btn');
   const existingId = $('gal-id').value.trim();
   const year = $('gal-year').value.trim();
@@ -1979,8 +2728,11 @@ async function handleGallerySubmit(e) {
     return;
   }
 
-  btn.disabled = true;
-  btn.textContent = photoFile ? 'A comprimir e enviar...' : 'A guardar...';
+  state.galSaving = true;
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = photoFile ? 'A comprimir e enviar...' : 'A guardar...';
+  }
 
   try {
     if (state.pgAuth) {
@@ -2009,11 +2761,14 @@ async function handleGallerySubmit(e) {
         throw new Error(data.error || 'Não foi possível guardar a memória na base de dados.');
       }
       await loadMemoriasFromDb();
+      const targetId = existingId || (data.item && data.item.id) || (data.memoria && data.memoria.id) || (state.gallery[0] && state.gallery[0].id) || '';
+      if (state.galYear !== 'Todos' && state.galYear !== year) {
+        state.galYear = year;
+      }
+      closeGalleryModal();
       renderOverview();
-      renderGallery();
+      renderGallery(targetId);
       showToast(existingId ? 'Memória atualizada com sucesso.' : 'Memória guardada no PostgreSQL e R2.');
-      $('gallery-form-panel').hidden = true;
-      resetGalleryForm();
       return;
     }
 
@@ -2052,7 +2807,12 @@ async function handleGallerySubmit(e) {
       }
       persistDemoState();
       await logActivity(`${existingId ? 'Foto atualizada' : 'Nova foto publicada'} (${year}): ${payload.title}`, 'gallery');
+      if (state.galYear !== 'Todos' && state.galYear !== year) {
+        state.galYear = year;
+      }
+      closeGalleryModal();
       renderAll();
+      renderGallery(id);
     } else {
       const { db } = await getFirebase();
       const ref = doc(db, 'gallery', id);
@@ -2062,119 +2822,24 @@ async function handleGallerySubmit(e) {
         await setDoc(ref, { ...payload, ownerId: state.user.uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
       }
       await logActivity(`${existingId ? 'Foto atualizada' : 'Nova foto publicada'} (${year}): ${payload.title}`, 'gallery');
+      if (state.galYear !== 'Todos' && state.galYear !== year) {
+        state.galYear = year;
+      }
+      closeGalleryModal();
       await loadAllData();
+      renderGallery(id);
     }
 
     showToast(existingId ? 'Foto atualizada com sucesso.' : 'Foto publicada na galeria.');
-    $('gallery-form-panel').hidden = true;
-    resetGalleryForm();
   } catch (err) {
     showToast(err.message || 'Não foi possível guardar a foto.', true);
   } finally {
-    btn.disabled = false;
-    btn.textContent = 'Guardar Foto';
-  }
-}
-
-async function toggleGalleryStatus(id) {
-  const g = state.gallery.find((item) => item.id === id);
-  if (!g) return;
-  const next = g.status === 'Publicado' ? 'Rascunho' : 'Publicado';
-  if (state.pgAuth) {
-    try {
-      const res = await fetch(`/api/admin/memorias/${encodeURIComponent(id)}`, {
-        method: 'PATCH',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'GSTech' },
-        body: JSON.stringify({ estado: next }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.ok) throw new Error(data.error || 'Erro ao alterar estado.');
-      await loadMemoriasFromDb();
-      renderOverview();
-      renderGallery();
-      showToast(`Estado alterado para ${next}.`);
-    } catch (err) {
-      showToast(err.message || 'Erro ao alterar estado.', true);
+    state.galSaving = false;
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = 'Guardar Foto';
     }
-    return;
   }
-  if (state.demoMode) {
-    g.status = next;
-    persistDemoState();
-    await logActivity(`Foto "${g.title}" alterada para ${next}`, 'gallery');
-    renderAll();
-    showToast(`Estado alterado para ${next}.`);
-    return;
-  }
-  try {
-    const { db } = await getFirebase();
-    await updateDoc(doc(db, 'gallery', id), { status: next, updatedAt: serverTimestamp() });
-    await logActivity(`Foto "${g.title}" alterada para ${next}`, 'gallery');
-    showToast(`Estado alterado para ${next}.`);
-    await loadAllData();
-  } catch (err) {
-    await handleFirestoreError(err, OperationType.UPDATE, `gallery/${id}`);
-  }
-}
-
-async function deleteGalleryItem(id) {
-  const g = state.gallery.find((item) => item.id === id);
-  if (!g) return;
-  openModal(
-    'Eliminar foto',
-    `<p>Tem a certeza de que pretende eliminar a foto <strong>${escapeHTML(g.title)}</strong>?</p>`,
-    `
-      <button type="button" class="btn btn-outline btn-sm" id="modal-cancel">Cancelar</button>
-      <button type="button" class="btn btn-danger btn-sm" id="modal-confirm">Eliminar</button>
-    `
-  );
-  $('modal-cancel').addEventListener('click', closeModal);
-  $('modal-confirm').addEventListener('click', async () => {
-    if (state.pgAuth) {
-      try {
-        const res = await fetch(`/api/admin/memorias/${encodeURIComponent(id)}`, {
-          method: 'DELETE',
-          credentials: 'include',
-          headers: { 'X-Requested-With': 'GSTech' },
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok || !data.ok) {
-          closeModal();
-          showToast(data.error || 'Não foi possível eliminar a memória.', true);
-          return;
-        }
-        closeModal();
-        await loadMemoriasFromDb();
-        renderOverview();
-        renderGallery();
-        showToast('Memória eliminada.');
-      } catch {
-        closeModal();
-        showToast('Falha de ligação ao eliminar a memória.', true);
-      }
-      return;
-    }
-    if (state.demoMode) {
-      state.gallery = state.gallery.filter((x) => x.id !== id);
-      persistDemoState();
-      await logActivity(`Foto eliminada: ${g.title}`, 'gallery');
-      closeModal();
-      renderAll();
-      showToast('Foto eliminada.');
-      return;
-    }
-    try {
-      const { db } = await getFirebase();
-      await deleteDoc(doc(db, 'gallery', id));
-      await logActivity(`Foto eliminada: ${g.title}`, 'gallery');
-      closeModal();
-      showToast('Foto eliminada.');
-      await loadAllData();
-    } catch (err) {
-      await handleFirestoreError(err, OperationType.DELETE, `gallery/${id}`);
-    }
-  });
 }
 
 async function seedExistingGallery() {
@@ -2233,39 +2898,72 @@ async function seedExistingGallery() {
   }
 }
 
-// 4. Notifications
+// 4. Notifications (real PostgreSQL admin_notificacoes / Firestore fallback)
+function canManageNotifications() {
+  return !state.pgAuth || isAccountManagerUser();
+}
+
+function getNotifTypeMeta(type) {
+  switch (type) {
+    case 'contact':
+      return { label: 'Contacto', cls: 'pill-blue' };
+    case 'newsletter':
+      return { label: 'Newsletter', cls: 'pill-sky' };
+    case 'user':
+      return { label: 'Utilizador', cls: 'pill-green' };
+    case 'settings':
+      return { label: 'Configuração', cls: 'pill-orange' };
+    case 'content':
+      return { label: 'Conteúdo', cls: 'pill-blue' };
+    default:
+      return { label: 'Sistema', cls: 'pill-gray' };
+  }
+}
+
 function renderNotificationsTable() {
+  const canManage = canManageNotifications();
+  if ($('mark-all-read-btn')) $('mark-all-read-btn').hidden = !canManage;
+  if ($('new-system-notif-btn')) $('new-system-notif-btn').hidden = !canManage;
+
   const q = ($('notif-search').value || '').trim().toLowerCase();
   const filtered = state.notifications.filter((n) => {
     const matchFilter =
       state.notifFilter === 'all' ||
       (state.notifFilter === 'new' ? n.status === 'new' : n.type === state.notifFilter);
     const matchQ =
-      !q || `${n.title} ${n.senderName || ''} ${n.senderEmail || ''} ${n.message} ${n.service || ''}`.toLowerCase().includes(q);
+      !q ||
+      `${n.title} ${n.activityType || ''} ${n.senderName || ''} ${n.senderEmail || ''} ${n.ip || ''} ${n.message} ${n.service || ''} ${n.reference || ''}`
+        .toLowerCase()
+        .includes(q);
     return matchFilter && matchQ;
   });
 
   const body = $('notif-table-body');
   if (filtered.length === 0) {
-    body.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--db-text-muted);padding:2rem;">Nenhuma notificação encontrada.</td></tr>`;
+    body.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--db-text-muted);padding:2rem;">${state.pgAuth ? 'Nenhuma atividade ou notificação registada na base de dados para este filtro.' : 'Nenhuma notificação encontrada.'}</td></tr>`;
     return;
   }
 
   body.innerHTML = filtered
     .map((n) => {
-      const typeLabel = n.type === 'contact' ? 'Contacto' : n.type === 'newsletter' ? 'Newsletter' : 'Sistema';
-      const typeClass = n.type === 'contact' ? 'pill-blue' : n.type === 'newsletter' ? 'pill-sky' : 'pill-gray';
+      const meta = getNotifTypeMeta(n.type);
       const statusClass = n.status === 'new' ? 'pill-orange' : n.status === 'replied' ? 'pill-green' : 'pill-blue';
       const statusLabel = n.status === 'new' ? 'Por ler' : n.status === 'replied' ? 'Respondida' : 'Lida';
       return `
         <tr class="is-clickable" data-ntf-row="${escapeHTML(n.id)}">
-          <td><span class="pill ${typeClass}">${typeLabel}</span></td>
+          <td>
+            <div style="display:flex;flex-direction:column;gap:0.2rem;align-items:flex-start;">
+              <span class="pill ${meta.cls}">${escapeHTML(meta.label)}</span>
+              ${n.activityType && n.activityType !== meta.label ? `<span style="font-size:0.71rem;color:var(--db-text-muted);font-weight:600;">${escapeHTML(n.activityType)}</span>` : ''}
+            </div>
+          </td>
           <td>
             <strong>${escapeHTML(n.senderName || n.title)}</strong>
-            ${n.senderEmail ? `<div style="font-size:0.74rem;color:var(--db-text-muted);">${escapeHTML(n.senderEmail)}</div>` : ''}
+            ${n.senderEmail ? `<div style="font-size:0.73rem;color:var(--db-text-muted);">${escapeHTML(n.senderEmail)}</div>` : ''}
+            ${n.ip ? `<div style="font-size:0.71rem;color:#475569;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;">IP: ${escapeHTML(n.ip)}</div>` : ''}
           </td>
-          <td style="max-width:260px;">
-            <div style="font-weight:600;color:var(--db-text);">${escapeHTML(n.service || n.title)}</div>
+          <td style="max-width:280px;">
+            <div style="font-weight:600;color:var(--db-text);">${escapeHTML(n.title || n.service)}</div>
             <div style="font-size:0.76rem;color:var(--db-text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHTML(n.message)}</div>
           </td>
           <td><span class="pill ${statusClass}">${statusLabel}</span></td>
@@ -2293,6 +2991,8 @@ async function openNotificationModal(id) {
   const n = state.notifications.find((item) => item.id === id);
   if (!n) return;
 
+  const meta = getNotifTypeMeta(n.type);
+  const canManage = canManageNotifications();
   const mailto = n.senderEmail
     ? `mailto:${encodeURIComponent(n.senderEmail)}?subject=${encodeURIComponent(`Re: ${n.service || n.title}`)}`
     : '';
@@ -2300,30 +3000,51 @@ async function openNotificationModal(id) {
   openModal(
     n.title,
     `
+      <p><strong>Tipo:</strong> <span class="pill ${meta.cls}">${escapeHTML(meta.label)}</span>${n.activityType ? ` · ${escapeHTML(n.activityType)}` : ''}</p>
       <p><strong>Origem:</strong> ${escapeHTML(n.senderName || 'Sistema')} ${n.senderEmail ? `(${escapeHTML(n.senderEmail)})` : ''}</p>
+      ${n.ip ? `<p><strong>Endereço IP:</strong> <code style="font-size:0.84rem;background:#f1f5f9;padding:0.12rem 0.4rem;border-radius:6px;">${escapeHTML(n.ip)}</code></p>` : ''}
       ${n.senderPhone ? `<p><strong>Telefone:</strong> ${escapeHTML(n.senderPhone)}</p>` : ''}
       ${n.company ? `<p><strong>Empresa:</strong> ${escapeHTML(n.company)}</p>` : ''}
-      ${n.service ? `<p><strong>Serviço de interesse:</strong> ${escapeHTML(n.service)}</p>` : ''}
+      ${n.service ? `<p><strong>Módulo / Serviço:</strong> ${escapeHTML(n.service)}</p>` : ''}
       ${n.reference ? `<p><strong>Referência:</strong> ${escapeHTML(n.reference)}</p>` : ''}
+      ${n.method && n.route ? `<p><strong>Ação técnica:</strong> <code style="font-size:0.8rem;background:#f1f5f9;padding:0.1rem 0.36rem;border-radius:6px;">${escapeHTML(n.method)} ${escapeHTML(n.route)}</code></p>` : ''}
       <div style="background:#f8faff;border:1px solid var(--db-border);border-radius:10px;padding:1rem;margin-top:0.5rem;">
         <p style="margin:0;white-space:pre-wrap;color:var(--db-text);">${escapeHTML(n.message)}</p>
       </div>
     `,
     `
       ${mailto ? `<a class="btn btn-outline btn-sm" href="${escapeHTML(mailto)}">Responder E-mail</a>` : ''}
-      ${n.status !== 'replied' ? `<button type="button" class="btn btn-primary btn-sm" id="ntf-mark-replied">Marcar Respondida</button>` : ''}
-      <button type="button" class="btn btn-danger btn-sm" id="ntf-delete-one">Eliminar</button>
+      ${canManage && n.status !== 'replied' ? `<button type="button" class="btn btn-primary btn-sm" id="ntf-mark-replied">Marcar Respondida</button>` : ''}
+      ${canManage ? `<button type="button" class="btn btn-danger btn-sm" id="ntf-delete-one">Eliminar</button>` : ''}
     `
   );
 
-  if (n.status === 'new') {
-    n.status = 'read';
-    if (state.demoMode) {
+  if (n.status === 'new' && canManage) {
+    if (state.pgAuth) {
+      try {
+        const res = await fetch(`/api/admin/notificacoes/${encodeURIComponent(id)}`, {
+          method: 'PATCH',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'GSTech' },
+          body: JSON.stringify({ estado: 'read' }),
+        });
+        if (res.ok) {
+          n.status = 'read';
+          renderOverview();
+          renderNotificationPopover();
+          renderNotificationsTable();
+        }
+      } catch {
+        // Keep unread status on transient failure
+      }
+    } else if (state.demoMode) {
+      n.status = 'read';
       persistDemoState();
       renderOverview();
       renderNotificationPopover();
       renderNotificationsTable();
     } else {
+      n.status = 'read';
       try {
         const { db } = await getFirebase();
         await updateDoc(doc(db, 'notifications', id), { status: 'read', updatedAt: serverTimestamp() });
@@ -2339,6 +3060,27 @@ async function openNotificationModal(id) {
   const replyBtn = $('ntf-mark-replied');
   if (replyBtn) {
     replyBtn.addEventListener('click', async () => {
+      if (state.pgAuth) {
+        replyBtn.disabled = true;
+        try {
+          const res = await fetch(`/api/admin/notificacoes/${encodeURIComponent(id)}`, {
+            method: 'PATCH',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'GSTech' },
+            body: JSON.stringify({ estado: 'replied' }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.ok) throw new Error(data.error || 'Erro ao atualizar estado.');
+          n.status = 'replied';
+          closeModal();
+          renderAll();
+          showToast('Marcada como respondida.');
+        } catch (err) {
+          replyBtn.disabled = false;
+          showToast(err.message || 'Não foi possível atualizar a notificação.', true);
+        }
+        return;
+      }
       n.status = 'replied';
       if (state.demoMode) {
         persistDemoState();
@@ -2359,31 +3101,71 @@ async function openNotificationModal(id) {
     });
   }
 
-  $('ntf-delete-one').addEventListener('click', async () => {
-    if (state.demoMode) {
-      state.notifications = state.notifications.filter((x) => x.id !== id);
-      persistDemoState();
-      closeModal();
-      renderAll();
-      showToast('Notificação eliminada.');
-      return;
-    }
-    try {
-      const { db } = await getFirebase();
-      await deleteDoc(doc(db, 'notifications', id));
-      closeModal();
-      showToast('Notificação eliminada.');
-      await loadAllData();
-    } catch (err) {
-      await handleFirestoreError(err, OperationType.DELETE, `notifications/${id}`);
-    }
-  });
+  const delBtn = $('ntf-delete-one');
+  if (delBtn) {
+    delBtn.addEventListener('click', async () => {
+      if (state.pgAuth) {
+        delBtn.disabled = true;
+        try {
+          const res = await fetch(`/api/admin/notificacoes/${encodeURIComponent(id)}`, {
+            method: 'DELETE',
+            credentials: 'include',
+            headers: { 'X-Requested-With': 'GSTech' },
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.ok) throw new Error(data.error || 'Erro ao eliminar notificação.');
+          state.notifications = state.notifications.filter((x) => x.id !== id);
+          closeModal();
+          renderAll();
+          showToast('Notificação eliminada.');
+        } catch (err) {
+          delBtn.disabled = false;
+          showToast(err.message || 'Não foi possível eliminar a notificação.', true);
+        }
+        return;
+      }
+      if (state.demoMode) {
+        state.notifications = state.notifications.filter((x) => x.id !== id);
+        persistDemoState();
+        closeModal();
+        renderAll();
+        showToast('Notificação eliminada.');
+        return;
+      }
+      try {
+        const { db } = await getFirebase();
+        await deleteDoc(doc(db, 'notifications', id));
+        closeModal();
+        showToast('Notificação eliminada.');
+        await loadAllData();
+      } catch (err) {
+        await handleFirestoreError(err, OperationType.DELETE, `notifications/${id}`);
+      }
+    });
+  }
 }
 
 async function markAllNotificationsRead() {
   const unread = state.notifications.filter((n) => n.status === 'new');
   if (unread.length === 0) {
     showToast('Todas as notificações já estão lidas.');
+    return;
+  }
+  if (state.pgAuth) {
+    try {
+      const res = await fetch('/api/admin/notificacoes/marcar-todas-lidas', {
+        method: 'PATCH',
+        credentials: 'include',
+        headers: { 'X-Requested-With': 'GSTech' },
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) throw new Error(data.error || 'Erro ao atualizar notificações.');
+      unread.forEach((n) => { n.status = 'read'; });
+      renderAll();
+      showToast(`${data.updated || unread.length} notificação(ões) marcada(s) como lida(s).`);
+    } catch (err) {
+      showToast(err.message || 'Erro ao atualizar notificações.', true);
+    }
     return;
   }
   if (state.demoMode) {
@@ -2414,6 +3196,32 @@ async function handleSystemNotifSubmit(e) {
     showToast('Preencha assunto e mensagem do aviso.', true);
     return;
   }
+
+  if (state.pgAuth) {
+    try {
+      const res = await fetch('/api/admin/notificacoes', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'GSTech' },
+        body: JSON.stringify({ titulo: title, mensagem: message }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) throw new Error(data.error || 'Erro ao publicar aviso.');
+      if (data.notificacao) {
+        state.notifications.unshift(data.notificacao);
+      } else {
+        await loadNotificacoesFromDb();
+      }
+      $('notif-form').reset();
+      $('notif-form-panel').hidden = true;
+      renderAll();
+      showToast('Aviso interno guardado na base de dados.');
+    } catch (err) {
+      showToast(err.message || 'Erro ao publicar aviso.', true);
+    }
+    return;
+  }
+
   const id = slugId('sys', title);
   const entry = {
     type: 'system',
@@ -3440,90 +4248,104 @@ function bindEvents() {
   $('pop-mark-all').addEventListener('click', markAllNotificationsRead);
   $('pop-view-all').addEventListener('click', () => switchView('notifications'));
 
-  // Services 3-tab manager
-  document.querySelectorAll('#svc-subtabs .filter-chip').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      switchServiceSubTab(btn.dataset.svctab);
-      renderServices();
+  // Services — Single-row strips + progressive disclosure + modal editor
+  const svcView = $('view-services');
+  if (svcView) {
+    const handleSvcActivate = (target) => {
+      const editBtn = target.closest('[data-action="open-service-modal"]');
+      if (editBtn) {
+        openSvcModal('service', 'view', editBtn.dataset.id);
+        return;
+      }
+      const trigger = target.closest('[data-action]');
+      if (!trigger) return;
+      const { action, id } = trigger.dataset;
+      if (action === 'select-service') {
+        if (String(state.selectedServiceId) !== String(id)) {
+          state.selectedServiceId = id;
+          state.selectedSubId = '';
+          state.subManuallyClosed = false;
+          state.showSubPrices = false;
+          renderServices();
+        }
+      } else if (action === 'select-sub') {
+        if (String(state.selectedSubId) === String(id)) {
+          state.selectedSubId = '';
+          state.subManuallyClosed = true;
+          state.showSubPrices = false;
+        } else {
+          state.selectedSubId = id;
+          state.subManuallyClosed = false;
+          state.showSubPrices = false;
+        }
+        renderServices();
+        if (state.selectedSubId) {
+          $('svc-sec-detail')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+      } else if (action === 'open-valor-modal') {
+        openSvcModal('valor', 'view', id);
+      }
+    };
+    svcView.addEventListener('click', (e) => handleSvcActivate(e.target));
+    svcView.addEventListener('keydown', (e) => {
+      if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-action="select-service"]')) {
+        e.preventDefault();
+        handleSvcActivate(e.target);
+      }
     });
+  }
+
+  $('new-service-btn')?.addEventListener('click', () => openSvcModal('service', 'edit', ''));
+  $('new-subservice-btn')?.addEventListener('click', () => openSvcModal('sub', 'edit', ''));
+  $('new-valor-btn')?.addEventListener('click', () => openSvcModal('valor', 'edit', ''));
+
+  $('toggle-sub-prices-btn')?.addEventListener('click', () => {
+    state.showSubPrices = !state.showSubPrices;
+    renderSubDetailSection();
+    renderValoresSection();
+    if (state.showSubPrices) {
+      $('svc-sec-valores')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
   });
-  if ($('new-service-btn')) {
-    $('new-service-btn').addEventListener('click', () => {
-      resetServiceForm();
-      $('service-form-panel').hidden = false;
-    });
-  }
-  if ($('cancel-service-btn')) $('cancel-service-btn').addEventListener('click', () => { $('service-form-panel').hidden = true; });
-  if ($('svc-reset-btn')) $('svc-reset-btn').addEventListener('click', () => { $('service-form-panel').hidden = true; resetServiceForm(); });
-  if ($('service-form')) $('service-form').addEventListener('submit', handleServiceSubmit);
-  if ($('svc-search')) $('svc-search').addEventListener('input', renderMainServicesList);
-  if ($('svc-image-file')) {
-    $('svc-image-file').addEventListener('change', (e) => {
-      const file = e.target.files && e.target.files[0];
-      if (!file) return;
-      state.svcRemovePhoto = false;
-      $('svc-preview').src = URL.createObjectURL(file);
-      $('svc-preview').hidden = false;
-      if ($('svc-remove-photo-btn')) $('svc-remove-photo-btn').hidden = false;
-    });
-  }
-  if ($('svc-remove-photo-btn')) {
-    $('svc-remove-photo-btn').addEventListener('click', () => {
-      state.svcRemovePhoto = true;
-      if ($('svc-image-file')) $('svc-image-file').value = '';
-      if ($('svc-preview')) { $('svc-preview').hidden = true; $('svc-preview').removeAttribute('src'); }
-      $('svc-remove-photo-btn').hidden = true;
-    });
-  }
+  $('hide-sub-prices-btn')?.addEventListener('click', () => {
+    state.showSubPrices = false;
+    renderSubDetailSection();
+    renderValoresSection();
+  });
+  $('close-sub-detail-btn')?.addEventListener('click', () => {
+    state.selectedSubId = '';
+    state.subManuallyClosed = true;
+    state.showSubPrices = false;
+    renderServices();
+  });
+  $('edit-selected-sub-btn')?.addEventListener('click', () => {
+    if (state.selectedSubId) openSvcModal('sub', 'edit', state.selectedSubId);
+  });
 
-  // Subservices
-  if ($('new-subservice-btn')) {
-    $('new-subservice-btn').addEventListener('click', () => {
-      resetSubServiceForm();
-      $('subservice-form-panel').hidden = false;
-    });
-  }
-  if ($('cancel-subservice-btn')) $('cancel-subservice-btn').addEventListener('click', () => { $('subservice-form-panel').hidden = true; });
-  if ($('sub-reset-btn')) $('sub-reset-btn').addEventListener('click', () => { $('subservice-form-panel').hidden = true; resetSubServiceForm(); });
-  if ($('subservice-form')) $('subservice-form').addEventListener('submit', handleSubServiceSubmit);
-  if ($('sub-search')) $('sub-search').addEventListener('input', renderSubServicesList);
-  if ($('sub-image-file')) {
-    $('sub-image-file').addEventListener('change', (e) => {
-      const file = e.target.files && e.target.files[0];
-      if (!file) return;
-      state.subRemovePhoto = false;
-      $('sub-preview').src = URL.createObjectURL(file);
-      $('sub-preview').hidden = false;
-      if ($('sub-remove-photo-btn')) $('sub-remove-photo-btn').hidden = false;
-    });
-  }
-  if ($('sub-remove-photo-btn')) {
-    $('sub-remove-photo-btn').addEventListener('click', () => {
-      state.subRemovePhoto = true;
-      if ($('sub-image-file')) $('sub-image-file').value = '';
-      if ($('sub-preview')) { $('sub-preview').hidden = true; $('sub-preview').removeAttribute('src'); }
-      $('sub-remove-photo-btn').hidden = true;
-    });
-  }
+  // Services Modal controls
+  $('svc-modal-close')?.addEventListener('click', closeSvcModal);
+  $('svc-modal-backdrop')?.addEventListener('click', (e) => {
+    if (e.target === $('svc-modal-backdrop')) closeSvcModal();
+  });
+  $('svc-modal-mode-tabs')?.addEventListener('click', (e) => {
+    const tab = e.target.closest('[data-svc-mode]');
+    if (tab) setSvcModalMode(tab.dataset.svcMode);
+  });
+  $('svc-reset-btn')?.addEventListener('click', closeSvcModal);
+  $('sub-reset-btn')?.addEventListener('click', closeSvcModal);
+  $('val-reset-btn')?.addEventListener('click', closeSvcModal);
 
-  // Valores / Planos
-  if ($('new-valor-btn')) {
-    $('new-valor-btn').addEventListener('click', () => {
-      resetValorForm();
-      $('valor-form-panel').hidden = false;
-    });
-  }
-  if ($('cancel-valor-btn')) $('cancel-valor-btn').addEventListener('click', () => { $('valor-form-panel').hidden = true; });
-  if ($('val-reset-btn')) $('val-reset-btn').addEventListener('click', () => { $('valor-form-panel').hidden = true; resetValorForm(); });
-  if ($('valor-form')) $('valor-form').addEventListener('submit', handleValorSubmit);
-  if ($('val-billing')) $('val-billing').addEventListener('change', syncBillingFieldVisibility);
-  if ($('val-filter-sub')) {
-    $('val-filter-sub').addEventListener('change', (e) => {
-      state.svcValSubFilter = e.target.value;
-      renderValoresTable();
-    });
-  }
-  if ($('val-search')) $('val-search').addEventListener('input', renderValoresTable);
+  $('service-form')?.addEventListener('submit', handleServiceSubmit);
+  $('subservice-form')?.addEventListener('submit', handleSubServiceSubmit);
+  $('valor-form')?.addEventListener('submit', handleValorSubmit);
+  $('val-billing')?.addEventListener('change', syncBillingFieldVisibility);
+  wirePhotoInput('svc', 'svcRemovePhoto');
+  wirePhotoInput('sub', 'subRemovePhoto');
+
+  // Protected Danger Zone
+  $('svc-danger-ack')?.addEventListener('change', syncDangerDeleteBtn);
+  $('svc-danger-confirm-input')?.addEventListener('input', syncDangerDeleteBtn);
+  $('svc-danger-delete-btn')?.addEventListener('click', handleDangerDelete);
 
   // Projects
   if ($('new-project-btn')) {
@@ -3558,26 +4380,160 @@ function bindEvents() {
     });
   }
 
-  // Gallery
-  $('new-gallery-btn').addEventListener('click', () => {
-    resetGalleryForm();
-    $('gallery-form-panel').hidden = false;
+  // Gallery — 3D Carousel + Fullscreen Lightbox + Protected Modal
+  $('new-gallery-btn')?.addEventListener('click', () => openGalleryModal('edit', ''));
+  $('seed-gallery-btn')?.addEventListener('click', seedExistingGallery);
+  $('gal-year-select')?.addEventListener('change', (e) => {
+    state.galYear = e.target.value || 'Todos';
+    state.galActiveIndex = 0;
+    renderGallery();
   });
-  $('cancel-gallery-btn').addEventListener('click', () => { $('gallery-form-panel').hidden = true; });
-  $('gal-reset-btn').addEventListener('click', () => { $('gallery-form-panel').hidden = true; resetGalleryForm(); });
-  $('gallery-form').addEventListener('submit', handleGallerySubmit);
-  $('gal-search').addEventListener('input', renderGallery);
-  $('seed-gallery-btn').addEventListener('click', seedExistingGallery);
-  $('gal-date').addEventListener('change', (e) => {
+  $('gal-prev-btn')?.addEventListener('click', () => stepGallery(-1));
+  $('gal-next-btn')?.addEventListener('click', () => stepGallery(1));
+  $('gal-autoplay-btn')?.addEventListener('click', () => {
+    state.galAutoPlay = !state.galAutoPlay;
+    syncGalleryAutoplay();
+  });
+  $('gal-dots')?.addEventListener('click', (e) => {
+    const dot = e.target.closest('[data-gal-dot]');
+    if (!dot) return;
+    goToGallerySlide(Number(dot.dataset.galDot));
+  });
+
+  const galViewport = $('gal-carousel-viewport');
+  if (galViewport) {
+    let dragStartX = null;
+    galViewport.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('[data-gal-action]')) return;
+      dragStartX = e.clientX;
+      state.galDragMoved = false;
+    });
+    galViewport.addEventListener('pointermove', (e) => {
+      if (dragStartX === null) return;
+      if (Math.abs(e.clientX - dragStartX) > 12) {
+        state.galDragMoved = true;
+      }
+    });
+    galViewport.addEventListener('pointerup', (e) => {
+      if (dragStartX === null) return;
+      const dx = e.clientX - dragStartX;
+      dragStartX = null;
+      if (Math.abs(dx) >= 42) {
+        stepGallery(dx < 0 ? 1 : -1);
+      }
+    });
+    galViewport.addEventListener('pointercancel', () => {
+      dragStartX = null;
+      state.galDragMoved = false;
+    });
+    galViewport.addEventListener('click', (e) => {
+      const actionBtn = e.target.closest('[data-gal-action]');
+      if (actionBtn) {
+        e.stopPropagation();
+        const id = actionBtn.dataset.galId;
+        const action = actionBtn.dataset.galAction;
+        if (id) openGalleryModal(action === 'edit' ? 'edit' : 'view', id);
+        return;
+      }
+      if (state.galDragMoved) {
+        state.galDragMoved = false;
+        return;
+      }
+      const slide = e.target.closest('.gal-slide');
+      if (!slide) return;
+      const idx = Number(slide.dataset.galIdx);
+      if (idx === state.galActiveIndex) {
+        openGalleryLightbox(idx);
+      } else {
+        goToGallerySlide(idx);
+      }
+    });
+    galViewport.addEventListener('mouseenter', () => {
+      state.galHoverPaused = true;
+      stopGalleryAutoplay();
+    });
+    galViewport.addEventListener('mouseleave', () => {
+      state.galHoverPaused = false;
+      syncGalleryAutoplay();
+    });
+  }
+
+  let galResizeTimer = null;
+  window.addEventListener('resize', () => {
+    if (!$('view-gallery')?.classList.contains('is-active')) return;
+    clearTimeout(galResizeTimer);
+    galResizeTimer = setTimeout(() => updateGalleryCarouselUI(), 100);
+  });
+
+  // Gallery Fullscreen Lightbox
+  $('gal-lb-close-btn')?.addEventListener('click', closeGalleryLightbox);
+  $('gal-lb-prev')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    stepGallery(-1);
+  });
+  $('gal-lb-next')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    stepGallery(1);
+  });
+  $('gal-lb-view-btn')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const current = state.galFiltered[state.galActiveIndex];
+    if (current) openGalleryModal('view', current.id);
+  });
+  $('gal-lb-edit-btn')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const current = state.galFiltered[state.galActiveIndex];
+    if (current) openGalleryModal('edit', current.id);
+  });
+  $('gal-lightbox')?.addEventListener('click', (e) => {
+    if (e.target === $('gal-lightbox') || e.target === $('gal-lb-stage')) {
+      closeGalleryLightbox();
+    }
+  });
+  const lbStage = $('gal-lb-stage');
+  if (lbStage) {
+    let lbStartX = null;
+    lbStage.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('button')) return;
+      lbStartX = e.clientX;
+    });
+    lbStage.addEventListener('pointerup', (e) => {
+      if (lbStartX === null) return;
+      const dx = e.clientX - lbStartX;
+      lbStartX = null;
+      if (Math.abs(dx) >= 48) {
+        stepGallery(dx < 0 ? 1 : -1);
+      }
+    });
+    lbStage.addEventListener('pointercancel', () => {
+      lbStartX = null;
+    });
+  }
+
+  // Gallery Modal (Ver / Editar / Criar + Eliminação Protegida)
+  $('gal-modal-close')?.addEventListener('click', closeGalleryModal);
+  $('gal-reset-btn')?.addEventListener('click', closeGalleryModal);
+  $('gal-modal-backdrop')?.addEventListener('click', (e) => {
+    if (e.target === $('gal-modal-backdrop')) closeGalleryModal();
+  });
+  $('gal-modal-mode-tabs')?.addEventListener('click', (e) => {
+    const tab = e.target.closest('[data-gal-mode]');
+    if (!tab) return;
+    setGalleryModalMode(tab.dataset.galMode);
+  });
+  $('gallery-form')?.addEventListener('submit', handleGallerySubmit);
+  $('gal-date')?.addEventListener('change', (e) => {
     const val = e.target.value;
     if (/^\d{4}-\d{2}-\d{2}$/.test(val)) populateGalleryYearSelect(val.slice(0, 4));
   });
-  $('gal-image-file').addEventListener('change', (e) => {
+  $('gal-image-file')?.addEventListener('change', (e) => {
     const file = e.target.files && e.target.files[0];
     if (!file) return;
     $('gal-preview').src = URL.createObjectURL(file);
     $('gal-preview').hidden = false;
   });
+  $('gal-danger-ack')?.addEventListener('change', syncGalleryDangerBtn);
+  $('gal-danger-delete-btn')?.addEventListener('click', handleGalleryDangerDelete);
 
   // Notifications
   $('mark-all-read-btn').addEventListener('click', markAllNotificationsRead);
@@ -3639,7 +4595,28 @@ function bindEvents() {
     if (e.target === $('db-modal-backdrop')) closeModal();
   });
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') closeModal();
+    if (e.key === 'Escape') {
+      if ($('gal-modal-backdrop')?.classList.contains('is-open')) {
+        closeGalleryModal();
+        return;
+      }
+      if (state.galLightboxOpen) {
+        closeGalleryLightbox();
+        return;
+      }
+      closeModal();
+      closeSvcModal();
+      return;
+    }
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      const tag = (e.target && e.target.tagName) || '';
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) return;
+      if ($('gal-modal-backdrop')?.classList.contains('is-open')) return;
+      if (state.galLightboxOpen || $('view-gallery')?.classList.contains('is-active')) {
+        e.preventDefault();
+        stepGallery(e.key === 'ArrowRight' ? 1 : -1);
+      }
+    }
   });
 }
 

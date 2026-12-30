@@ -36,64 +36,7 @@ export function buildInitialDemoData() {
       alt: p.alt,
       status: 'Publicado',
     })),
-    notifications: [
-      {
-        id: 'msg-demo-1',
-        type: 'contact',
-        title: 'Nova mensagem de Carlos Mendes (Software)',
-        senderName: 'Carlos Mendes',
-        senderEmail: 'carlos@grupoatlantico.gw',
-        senderPhone: '+245 955 123 456',
-        company: 'Grupo Atlântico Distribuição',
-        service: 'Sistema Web de Gestão Comercial',
-        message: 'Precisamos de uma proposta para expansão do módulo de armazém e faturação eletrónica.',
-        reference: 'GST-2041',
-        status: 'new',
-        createdAt: new Date(now - 25 * 60000).toISOString(),
-      },
-      {
-        id: 'msg-demo-2',
-        type: 'contact',
-        title: 'Pedido de diagnóstico — Clínica Médica Central',
-        senderName: 'Dra. Aminata Djaló',
-        senderEmail: 'administracao@clinicacentral.gw',
-        senderPhone: '+245 966 441 900',
-        company: 'Clínica Médica Central Bissau',
-        service: 'Vendas e Instalações',
-        message: 'Queremos agendar manutenção preventiva semestral dos bastidores e backup em nuvem.',
-        reference: 'GST-2042',
-        status: 'new',
-        createdAt: new Date(now - 2 * 3600000).toISOString(),
-      },
-      {
-        id: 'msg-demo-3',
-        type: 'newsletter',
-        title: 'Nova inscrição na newsletter: mario@solaris.gw',
-        senderName: 'Newsletter',
-        senderEmail: 'mario@solaris.gw',
-        senderPhone: '',
-        company: 'Solaris Energia',
-        service: 'Newsletter',
-        message: 'O endereço mario@solaris.gw subscreveu as novidades da GSTech.',
-        reference: 'NEWS-301',
-        status: 'read',
-        createdAt: new Date(now - 26 * 3600000).toISOString(),
-      },
-      {
-        id: 'msg-demo-4',
-        type: 'system',
-        title: 'Backup semanal validado com sucesso',
-        senderName: 'Sistema GSTech',
-        senderEmail: '',
-        senderPhone: '',
-        company: 'GSTech',
-        service: 'Aviso Interno',
-        message: 'Todas as rotinas de cópia de segurança dos projetos ativos foram confirmadas.',
-        reference: 'SYS-104',
-        status: 'replied',
-        createdAt: new Date(now - 48 * 3600000).toISOString(),
-      },
-    ],
+    notifications: [],
     staff: [],
     activities: [],
     company: {
@@ -111,6 +54,9 @@ export function loadDemoData() {
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && Array.isArray(parsed.services) && Array.isArray(parsed.gallery)) {
+        parsed.notifications = Array.isArray(parsed.notifications)
+          ? parsed.notifications.filter((n) => n && !String(n.id || '').startsWith('msg-demo-'))
+          : [];
         return parsed;
       }
     }

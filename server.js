@@ -13,12 +13,13 @@ const {
   hashPassword,
   verifyPasswordHash,
 } = require('./src/auth');
-const { ensureSchema, isDatabaseConfigured } = require('./src/db');
+const { ensureSchema, isDatabaseConfigured, query } = require('./src/db');
 const { registerPgAuthRoutes, getPgUserFromRequest, verifyRequestOrigin } = require('./src/auth-pg');
 const { registerAdminRoutes } = require('./src/admin-routes');
 const { registerServicosRoutes } = require('./src/servicos-routes');
 const { isR2Configured, uploadImageBuffer } = require('./src/r2');
 const { compressImageToMax100KB } = require('./src/image-upload');
+const { getClientIp, auditActivityMiddleware } = require('./src/notificacoes');
 
 const app = express();
 app.set('trust proxy', 1);
@@ -159,6 +160,8 @@ app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', service: 'GSTech' });
 });
 
+app.use(auditActivityMiddleware);
+
 registerPgAuthRoutes(app);
 registerAdminRoutes(app);
 registerServicosRoutes(app);
@@ -184,7 +187,7 @@ app.post('/api/staff/verify-password', requireOwnerAuth, (req, res) => {
   return res.status(200).json({ ok: true, match: verifyPasswordHash(password, storedHash) });
 });
 
-app.post('/api/contact', (req, res) => {
+app.post('/api/contact', async (req, res) => {
   const result = validateContact(req.body);
   if (!result.valid) {
     return res.status(400).json({
@@ -194,7 +197,38 @@ app.post('/api/contact', (req, res) => {
     });
   }
 
-  const saved = saveContact(result.data);
+  const d = result.data;
+  const senderIp = getClientIp(req);
+  if (isDatabaseConfigured()) {
+    try {
+      await ensureSchema();
+      const titulo = `Nova mensagem de ${d.name} (${d.service})`.slice(0, 180);
+      const ins = await query(
+        `INSERT INTO admin_notificacoes (
+           tipo, categoria_atividade, titulo, remetente_nome, remetente_email, remetente_telefone,
+           empresa, servico, mensagem, referencia, ip_origem, metodo_http, rota, estado
+         )
+         VALUES ('contact', 'Contacto', $1, $2, $3, $4, $5, $6, $7, '', $8, 'POST', '/api/contact', 'new')
+         RETURNING id`,
+        [titulo, d.name, d.email, d.phone, d.company, d.service, d.message, senderIp]
+      );
+      const refCode = `GST-${1000 + Number(ins.rows[0].id)}`;
+      await query('UPDATE admin_notificacoes SET referencia = $1 WHERE id = $2', [refCode, ins.rows[0].id]);
+      return res.status(201).json({
+        ok: true,
+        reference: refCode,
+        message: `Pedido recebido com sucesso. Referência: ${refCode}. A nossa equipa responderá em até 1 dia útil.`,
+      });
+    } catch (err) {
+      console.error('[contact] DB insert failed:', err.message);
+      return res.status(500).json({
+        ok: false,
+        error: 'Não foi possível registar o pedido no momento. Tente novamente.',
+      });
+    }
+  }
+
+  const saved = saveContact(d);
   return res.status(201).json({
     ok: true,
     reference: saved.id,
@@ -202,9 +236,60 @@ app.post('/api/contact', (req, res) => {
   });
 });
 
-app.post('/api/newsletter', (req, res) => {
-  const email = req.body && req.body.email;
-  const result = saveNewsletter(email);
+app.post('/api/newsletter', async (req, res) => {
+  const rawEmail = req.body && typeof req.body.email === 'string' ? req.body.email.trim().toLowerCase().slice(0, 160) : '';
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(rawEmail)) {
+    return res.status(400).json({ ok: false, error: 'Informe um endereço de e-mail válido.' });
+  }
+
+  const senderIp = getClientIp(req);
+  if (isDatabaseConfigured()) {
+    try {
+      await ensureSchema();
+      const sub = await query(
+        `INSERT INTO newsletter_inscritos (email, ip_origem)
+         VALUES ($1, $2)
+         ON CONFLICT (email) DO NOTHING
+         RETURNING id`,
+        [rawEmail, senderIp]
+      );
+      if (sub.rows.length === 0) {
+        return res.status(200).json({
+          ok: true,
+          duplicate: true,
+          message: 'Este e-mail já está inscrito nas novidades da GSTech.',
+        });
+      }
+      const refCode = `NEWS-${sub.rows[0].id}`;
+      await query(
+        `INSERT INTO admin_notificacoes (
+           tipo, categoria_atividade, titulo, remetente_nome, remetente_email, remetente_telefone,
+           empresa, servico, mensagem, referencia, ip_origem, metodo_http, rota, estado
+         )
+         VALUES ('newsletter', 'Newsletter', $1, 'Newsletter', $2, '', '', 'Newsletter', $3, $4, $5, 'POST', '/api/newsletter', 'new')`,
+        [
+          `Nova inscrição na newsletter: ${rawEmail}`.slice(0, 180),
+          rawEmail,
+          `O endereço ${rawEmail} subscreveu as novidades da GSTech.`,
+          refCode,
+          senderIp,
+        ]
+      );
+      return res.status(201).json({
+        ok: true,
+        duplicate: false,
+        message: 'Inscrição confirmada. Obrigado por acompanhar a GSTech.',
+      });
+    } catch (err) {
+      console.error('[newsletter] DB insert failed:', err.message);
+      return res.status(500).json({
+        ok: false,
+        error: 'Não foi possível concluir a inscrição no momento. Tente novamente.',
+      });
+    }
+  }
+
+  const result = saveNewsletter(rawEmail);
   if (!result.ok) {
     return res.status(result.status || 400).json({ ok: false, error: result.error });
   }

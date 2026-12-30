@@ -1,7 +1,7 @@
 'use strict';
 
 const { isDatabaseConfigured, ensureSchema, query, withTransaction } = require('./db');
-const { requirePgAuth, requirePgAdmin } = require('./auth-pg');
+const { requirePgAuth, requirePgStaff, requirePgAdmin } = require('./auth-pg');
 const {
   isR2Configured,
   uploadImageBuffer,
@@ -9,6 +9,7 @@ const {
   extractKeyFromPublicUrl,
 } = require('./r2');
 const { uploadSingleImage, compressImageToMax100KB } = require('./image-upload');
+const { getClientIp } = require('./notificacoes');
 
 const ALLOWED_CANAL_TYPES = new Set([
   'whatsapp',
@@ -1386,6 +1387,140 @@ function registerAdminRoutes(app) {
     } catch (err) {
       console.error('[admin] projeto delete error:', err.message);
       return res.status(500).json({ ok: false, error: 'Não foi possível remover o projeto.' });
+    }
+  });
+
+  // ── Notifications (admin_notificacoes) ─────────────────────────────
+  function formatNotificacao(row) {
+    return {
+      id: String(row.id),
+      type: row.tipo,
+      activityType: row.categoria_atividade || '',
+      title: row.titulo,
+      senderName: row.remetente_nome || '',
+      senderEmail: row.remetente_email || '',
+      senderPhone: row.remetente_telefone || '',
+      company: row.empresa || '',
+      service: row.servico || '',
+      message: row.mensagem || '',
+      reference: row.referencia || '',
+      ip: row.ip_origem || '',
+      method: row.metodo_http || '',
+      route: row.rota || '',
+      status: row.estado,
+      createdAt: row.criado_em instanceof Date ? row.criado_em.toISOString() : String(row.criado_em || ''),
+      updatedAt: row.atualizado_em instanceof Date ? row.atualizado_em.toISOString() : String(row.atualizado_em || ''),
+    };
+  }
+
+  app.get('/api/admin/notificacoes', requirePgStaff, async (req, res) => {
+    try {
+      const result = await query(
+        `SELECT id, tipo, categoria_atividade, titulo, remetente_nome, remetente_email, remetente_telefone,
+                empresa, servico, mensagem, referencia, ip_origem, metodo_http, rota, estado, criado_em, atualizado_em
+         FROM admin_notificacoes
+         ORDER BY criado_em DESC, id DESC
+         LIMIT 200`
+      );
+      return res.json({ ok: true, notificacoes: result.rows.map(formatNotificacao) });
+    } catch (err) {
+      console.error('[admin] notificacoes list error:', err.message);
+      return res.status(500).json({ ok: false, error: 'Não foi possível carregar as notificações.' });
+    }
+  });
+
+  app.post('/api/admin/notificacoes', requirePgAdmin, async (req, res) => {
+    const titulo = sanitizeText(req.body && req.body.titulo, 180);
+    const mensagem = sanitizeText(req.body && req.body.mensagem, 2500);
+    if (titulo.length < 2 || mensagem.length < 2) {
+      return res.status(400).json({ ok: false, error: 'Preencha o assunto e a mensagem do aviso.' });
+    }
+    const senderName = sanitizeText(
+      (req.pgUser && req.pgUser.entidade && req.pgUser.entidade.nome_completo) ||
+        (req.pgUser && req.pgUser.email) ||
+        'Controlador Geral',
+      120
+    );
+    const senderEmail = sanitizeText((req.pgUser && req.pgUser.email) || '', 160);
+    const senderIp = getClientIp(req);
+    try {
+      const ins = await query(
+        `INSERT INTO admin_notificacoes (
+           tipo, categoria_atividade, titulo, remetente_nome, remetente_email, remetente_telefone,
+           empresa, servico, mensagem, referencia, ip_origem, metodo_http, rota, estado
+         )
+         VALUES ('system', 'Aviso Interno', $1, $2, $3, '', 'GSTech', 'Aviso Interno', $4, '', $5, 'POST', '/api/admin/notificacoes', 'new')
+         RETURNING id, tipo, categoria_atividade, titulo, remetente_nome, remetente_email, remetente_telefone,
+                   empresa, servico, mensagem, referencia, ip_origem, metodo_http, rota, estado, criado_em, atualizado_em`,
+        [titulo, senderName, senderEmail, mensagem, senderIp]
+      );
+      const row = ins.rows[0];
+      const refCode = `SYS-${row.id}`;
+      await query('UPDATE admin_notificacoes SET referencia = $1 WHERE id = $2', [refCode, row.id]);
+      row.referencia = refCode;
+      return res.status(201).json({ ok: true, notificacao: formatNotificacao(row) });
+    } catch (err) {
+      console.error('[admin] notificacao create error:', err.message);
+      return res.status(500).json({ ok: false, error: 'Não foi possível publicar o aviso interno.' });
+    }
+  });
+
+  app.patch('/api/admin/notificacoes/marcar-todas-lidas', requirePgAdmin, async (req, res) => {
+    try {
+      const upd = await query(
+        `UPDATE admin_notificacoes
+         SET estado = 'read', atualizado_em = NOW()
+         WHERE estado = 'new'`
+      );
+      return res.json({ ok: true, updated: upd.rowCount || 0 });
+    } catch (err) {
+      console.error('[admin] notificacoes mark-all error:', err.message);
+      return res.status(500).json({ ok: false, error: 'Não foi possível atualizar as notificações.' });
+    }
+  });
+
+  app.patch('/api/admin/notificacoes/:id', requirePgAdmin, async (req, res) => {
+    const id = String(req.params.id || '').trim();
+    if (!/^\d+$/.test(id)) {
+      return res.status(400).json({ ok: false, error: 'Identificador inválido.' });
+    }
+    const estado = sanitizeText(req.body && req.body.estado, 20);
+    if (!['new', 'read', 'replied'].includes(estado)) {
+      return res.status(400).json({ ok: false, error: 'Estado de notificação inválido.' });
+    }
+    try {
+      const upd = await query(
+        `UPDATE admin_notificacoes
+         SET estado = $1, atualizado_em = NOW()
+         WHERE id = $2
+         RETURNING id, tipo, categoria_atividade, titulo, remetente_nome, remetente_email, remetente_telefone,
+                   empresa, servico, mensagem, referencia, ip_origem, metodo_http, rota, estado, criado_em, atualizado_em`,
+        [estado, id]
+      );
+      if (upd.rows.length === 0) {
+        return res.status(404).json({ ok: false, error: 'Notificação não encontrada.' });
+      }
+      return res.json({ ok: true, notificacao: formatNotificacao(upd.rows[0]) });
+    } catch (err) {
+      console.error('[admin] notificacao update error:', err.message);
+      return res.status(500).json({ ok: false, error: 'Não foi possível atualizar a notificação.' });
+    }
+  });
+
+  app.delete('/api/admin/notificacoes/:id', requirePgAdmin, async (req, res) => {
+    const id = String(req.params.id || '').trim();
+    if (!/^\d+$/.test(id)) {
+      return res.status(400).json({ ok: false, error: 'Identificador inválido.' });
+    }
+    try {
+      const del = await query('DELETE FROM admin_notificacoes WHERE id = $1 RETURNING id', [id]);
+      if (del.rows.length === 0) {
+        return res.status(404).json({ ok: false, error: 'Notificação não encontrada.' });
+      }
+      return res.json({ ok: true });
+    } catch (err) {
+      console.error('[admin] notificacao delete error:', err.message);
+      return res.status(500).json({ ok: false, error: 'Não foi possível eliminar a notificação.' });
     }
   });
 }
